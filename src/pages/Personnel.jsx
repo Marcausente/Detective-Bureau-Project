@@ -625,8 +625,22 @@ function Personnel() {
         if (!window.confirm("¿Estás seguro de que deseas eliminar este agente? Esta acción no se puede deshacer.")) return;
 
         try {
+            // Desvincular preventivamente operaciones del SEB creadas por el agente para evitar bloqueos por FK
+            try {
+                await supabase
+                    .from('seb_operations')
+                    .update({ created_by: null })
+                    .eq('created_by', userId);
+            } catch (sebErr) {
+                console.warn('Could not unlink SEB operations before deletion:', sebErr);
+            }
+
             const { error } = await supabase.rpc('delete_personnel', { target_user_id: userId });
-            if (error) throw error;
+            if (error) {
+                // Fallback direct delete if RPC fails
+                const fallback = await supabase.from('users').delete().eq('id', userId);
+                if (fallback.error) throw error;
+            }
 
             setUsers(users.filter(u => u.id !== userId));
         } catch (err) {
