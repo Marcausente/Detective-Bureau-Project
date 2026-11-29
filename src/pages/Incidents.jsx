@@ -2384,6 +2384,7 @@ function Incidents() {
                                 lineHeight: 1.5
                             }}>
                                 💡 <strong>Formatos aceptados (uno por línea):</strong><br />
+                                • <code>Nombre Apellido | ID</code> — ej: <code>Alana Knox | L175B97K</code> o <code>John Doe | 12345</code><br />
                                 • <code>Nombre Apellido [CODIGO]</code> — ej: <code>Alana Knox [L175B97K]</code><br />
                                 • <code>Nombre Apellido CODIGO</code> — ej: <code>Andre Coleman B8255GVK</code><br />
                                 • <code>Nombre Apellido - CODIGO</code> — ej: <code>John Doe - AK8AJT62</code><br />
@@ -2399,7 +2400,7 @@ function Incidents() {
                                     rows={11}
                                     value={tempOtherJurisdictionText}
                                     onChange={e => setTempOtherJurisdictionText(e.target.value)}
-                                    placeholder="Pega aquí la lista de nombres y códigos..."
+                                    placeholder="Pega aquí la lista de nombres y códigos (ej: Nombre Apellido | ID)..."
                                     style={{
                                         fontFamily: 'Consolas, Monaco, "Courier New", monospace',
                                         fontSize: '0.85rem',

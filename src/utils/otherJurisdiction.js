@@ -23,12 +23,13 @@ const SETTING_KEY_TRANSFERRED = 'incidents_transferred_jurisdiction';
 
 /**
  * Robust line parser that recognizes multiple formats:
- * - "Name [CODE]" -> name: "Name", code: "CODE"
- * - "[CODE] Name" -> name: "Name", code: "CODE"
- * - "Name - CODE" -> name: "Name", code: "CODE"
- * - "Name (CODE)" -> name: "Name", code: "CODE"
+ * - "Name | CODE"   -> name: "Name", code: "CODE" (e.g. "Alana Knox | L175B97K", "John Doe | 12345", "12345 | John Doe")
+ * - "Name [CODE]"   -> name: "Name", code: "CODE"
+ * - "[CODE] Name"   -> name: "Name", code: "CODE"
+ * - "Name - CODE"   -> name: "Name", code: "CODE"
+ * - "Name (CODE)"   -> name: "Name", code: "CODE"
  * - "Name Surname CODE" -> name: "Name Surname", code: "CODE" (e.g. "Andre Coleman B8255GVK")
- * - "Name"        -> name: "Name", code: ""
+ * - "Name"          -> name: "Name", code: ""
  */
 export function parseOtherJurisdictionEntry(rawLine) {
     if (!rawLine || typeof rawLine !== 'string') return null;
@@ -38,92 +39,149 @@ export function parseOtherJurisdictionEntry(rawLine) {
     let name = '';
     let code = '';
 
-    // 1. Bracket format: "Name [CODE]" or "[CODE] Name"
-    const bracketMatch = trimmed.match(/^\[([^\]]+)\]\s*(.*)$/) || trimmed.match(/^(.*?)\s*\[([^\]]+)\]$/);
-    if (bracketMatch) {
-        if (trimmed.startsWith('[')) {
-            code = bracketMatch[1].trim();
-            name = bracketMatch[2].trim();
-        } else {
-            name = bracketMatch[1].trim();
-            code = bracketMatch[2].trim();
+    // 0. Pipe format: "Name | CODE" or "CODE | Name" (e.g. "Alana Knox | L175B97K", "John Doe | 12345", "Alana Knox | [L175B97K]")
+    if (trimmed.includes('|')) {
+        const pipeParts = trimmed.split('|').map(p => p.trim()).filter(Boolean);
+        if (pipeParts.length === 1) {
+            name = pipeParts[0];
+            code = '';
+        } else if (pipeParts.length >= 2) {
+            const unwrap = (str) => {
+                let s = (str || '').trim();
+                if ((s.startsWith('[') && s.endsWith(']')) || (s.startsWith('(') && s.endsWith(')'))) {
+                    s = s.slice(1, -1).trim();
+                }
+                return s;
+            };
+
+            const pFirstRaw = pipeParts[0];
+            const pLastRaw = pipeParts[pipeParts.length - 1];
+            const pFirst = unwrap(pFirstRaw);
+            const pLast = unwrap(pLastRaw);
+
+            const isStrictId = (str) => {
+                if (!str) return false;
+                if (/^#?\d{1,10}$/.test(str)) return true;
+                if (/^[A-Za-z0-9#_-]{2,25}$/.test(str) && (/\d/.test(str) || str === str.toUpperCase())) return true;
+                return false;
+            };
+
+            const pFirstEnclosed = (pFirstRaw.startsWith('[') && pFirstRaw.endsWith(']')) || (pFirstRaw.startsWith('(') && pFirstRaw.endsWith(')'));
+            const pLastEnclosed = (pLastRaw.startsWith('[') && pLastRaw.endsWith(']')) || (pLastRaw.startsWith('(') && pLastRaw.endsWith(')'));
+
+            if (pFirstEnclosed && !pLastEnclosed) {
+                code = pFirst;
+                name = pipeParts.slice(1).join(' ').trim();
+            } else if (pLastEnclosed && !pFirstEnclosed) {
+                code = pLast;
+                name = pipeParts.slice(0, -1).join(' ').trim();
+            } else if (isStrictId(pFirst) && !isStrictId(pLast)) {
+                code = pFirst;
+                name = pipeParts.slice(1).join(' ').trim();
+            } else if (isStrictId(pLast) && !isStrictId(pFirst)) {
+                code = pLast;
+                name = pipeParts.slice(0, -1).join(' ').trim();
+            } else if (pipeParts.length === 2) {
+                name = pFirst;
+                code = pLast;
+            } else {
+                code = pLast;
+                name = pipeParts.slice(0, -1).join(' ').trim();
+            }
         }
     } else {
-        // 2. Dash/Hyphen format: "Name - CODE" or "CODE - Name"
-        const dashMatch = trimmed.match(/^(.*?)\s*[-–—]\s*(.*?)$/);
-        if (dashMatch) {
-            const p1 = dashMatch[1].trim();
-            const p2 = dashMatch[2].trim();
-            // Check if p2 looks like an ID/badge (alphanumeric, no spaces, 3-20 chars)
-            if (/^[A-Za-z0-9#_]{3,20}$/.test(p2)) {
-                name = p1;
-                code = p2;
-            } else if (/^[A-Za-z0-9#_]{3,20}$/.test(p1)) {
-                code = p1;
-                name = p2;
+        // 1. Bracket format: "Name [CODE]" or "[CODE] Name"
+        const bracketMatch = trimmed.match(/^\[([^\]]+)\]\s*(.*)$/) || trimmed.match(/^(.*?)\s*\[([^\]]+)\]$/);
+        if (bracketMatch) {
+            if (trimmed.startsWith('[')) {
+                code = bracketMatch[1].trim();
+                name = bracketMatch[2].trim();
             } else {
-                name = p1;
-                code = p2;
+                name = bracketMatch[1].trim();
+                code = bracketMatch[2].trim();
             }
         } else {
-            // 3. Parentheses format: "Name (CODE)" or "(CODE) Name"
-            const parenMatch = trimmed.match(/^\(([^)]+)\)\s*(.*)$/) || trimmed.match(/^(.*?)\s*\(([^)]+)\)$/);
-            if (parenMatch) {
-                if (trimmed.startsWith('(')) {
-                    code = parenMatch[1].trim();
-                    name = parenMatch[2].trim();
+            // 2. Dash/Hyphen format: "Name - CODE" or "CODE - Name"
+            const dashMatch = trimmed.match(/^(.*?)\s*[-–—]\s*(.*?)$/);
+            if (dashMatch) {
+                const p1 = dashMatch[1].trim();
+                const p2 = dashMatch[2].trim();
+                // Check if p2 looks like an ID/badge (alphanumeric, no spaces, 3-20 chars)
+                if (/^[A-Za-z0-9#_]{3,20}$/.test(p2)) {
+                    name = p1;
+                    code = p2;
+                } else if (/^[A-Za-z0-9#_]{3,20}$/.test(p1)) {
+                    code = p1;
+                    name = p2;
                 } else {
-                    name = parenMatch[1].trim();
-                    code = parenMatch[2].trim();
+                    name = p1;
+                    code = p2;
                 }
             } else {
-                // 4. Space-separated format: "Nombre Apellido ID" (e.g. "Andre Coleman B8255GVK")
-                const tokens = trimmed.split(/\s+/);
-                if (tokens.length >= 2) {
-                    const lastToken = tokens[tokens.length - 1].replace(/[.,;:()[\]-]+$/, '').trim();
-                    const firstToken = tokens[0].replace(/[.,;:()[\]-]+$/, '').trim();
+                // 3. Parentheses format: "Name (CODE)" or "(CODE) Name"
+                const parenMatch = trimmed.match(/^\(([^)]+)\)\s*(.*)$/) || trimmed.match(/^(.*?)\s*\(([^)]+)\)$/);
+                if (parenMatch) {
+                    if (trimmed.startsWith('(')) {
+                        code = parenMatch[1].trim();
+                        name = parenMatch[2].trim();
+                    } else {
+                        name = parenMatch[1].trim();
+                        code = parenMatch[2].trim();
+                    }
+                } else {
+                    // 4. Space-separated format: "Nombre Apellido ID" (e.g. "Andre Coleman B8255GVK")
+                    const tokens = trimmed.split(/\s+/);
+                    if (tokens.length >= 2) {
+                        const lastToken = tokens[tokens.length - 1].replace(/[.,;:()[\]-]+$/, '').trim();
+                        const firstToken = tokens[0].replace(/[.,;:()[\]-]+$/, '').trim();
 
-                    const isIdLike = (str) => {
-                        if (!str || str.length < 3 || str.length > 25) return false;
-                        // Has digits (e.g. B8255GVK, HZ6423AB, 12345)
-                        if (/\d/.test(str)) return true;
-                        // Starts with '#' (e.g. #719)
-                        if (str.startsWith('#')) return true;
-                        // All uppercase letters/digits with length >= 4 (e.g. DNI, PASS, CODE)
-                        if (str.length >= 4 && str === str.toUpperCase() && /^[A-Z0-9_-]+$/.test(str)) return true;
-                        return false;
-                    };
+                        const isIdLike = (str) => {
+                            if (!str || str.length < 2 || str.length > 25) return false;
+                            // Has digits (e.g. B8255GVK, HZ6423AB, 12345)
+                            if (/\d/.test(str)) return true;
+                            // Starts with '#' (e.g. #719)
+                            if (str.startsWith('#')) return true;
+                            // All uppercase letters/digits with length >= 4 (e.g. DNI, PASS, CODE)
+                            if (str.length >= 4 && str === str.toUpperCase() && /^[A-Z0-9_-]+$/.test(str)) return true;
+                            return false;
+                        };
 
-                    if (isIdLike(lastToken)) {
-                        code = lastToken;
-                        name = tokens.slice(0, -1).join(' ').trim();
-                    } else if (isIdLike(firstToken)) {
-                        code = firstToken;
-                        name = tokens.slice(1).join(' ').trim();
-                    } else if (tokens.length >= 3 && /^[A-Za-z0-9#_-]{3,20}$/.test(lastToken)) {
-                        // 3+ tokens, e.g. "Nombre Apellido ID"
-                        code = lastToken;
-                        name = tokens.slice(0, -1).join(' ').trim();
+                        if (isIdLike(lastToken)) {
+                            code = lastToken;
+                            name = tokens.slice(0, -1).join(' ').trim();
+                        } else if (isIdLike(firstToken)) {
+                            code = firstToken;
+                            name = tokens.slice(1).join(' ').trim();
+                        } else if (tokens.length >= 3 && /^[A-Za-z0-9#_-]{2,20}$/.test(lastToken)) {
+                            // 3+ tokens, e.g. "Nombre Apellido ID"
+                            code = lastToken;
+                            name = tokens.slice(0, -1).join(' ').trim();
+                        } else {
+                            name = trimmed;
+                            code = '';
+                        }
                     } else {
                         name = trimmed;
                         code = '';
                     }
-                } else {
-                    name = trimmed;
-                    code = '';
                 }
             }
         }
     }
 
-    const cleanName = (name || trimmed).trim().replace(/[.,;:]+$/, '').trim();
-    const cleanCode = (code || '').trim().replace(/^#/, '').replace(/[.,;:]+$/, '').trim();
+    const cleanName = (name || trimmed).trim().replace(/[.,;:|/\\-]+$/, '').replace(/^[.,;:|/\\-]+/, '').trim();
+    const cleanCode = (code || '').trim().replace(/^#/, '').replace(/[.,;:|/\\()[\]-]+$/, '').replace(/^[.,;:|/\\()[\]-]+/, '').trim();
 
     const terms = new Set();
     if (cleanName.length >= 2) terms.add(cleanName.toLowerCase());
     if (cleanCode.length >= 2) {
         terms.add(cleanCode.toLowerCase());
         terms.add(`[${cleanCode.toLowerCase()}]`);
+        terms.add(`| ${cleanCode.toLowerCase()}`);
+    }
+    if (cleanName.length >= 2 && cleanCode.length >= 2) {
+        terms.add(`${cleanName.toLowerCase()} | ${cleanCode.toLowerCase()}`);
+        terms.add(`${cleanName.toLowerCase()} [${cleanCode.toLowerCase()}]`);
     }
     if (trimmed.length >= 3) terms.add(trimmed.toLowerCase());
 
@@ -167,7 +225,7 @@ export function matchesOtherJurisdiction(incident, parsedSubjects = []) {
     const titleLower = (incident.title || '').toLowerCase();
     const descLower = (incident.description || '').toLowerCase();
     const locLower = (incident.location || '').toLowerCase();
-    const tabletLower = (incident.tablet_incident_number || '').toString().toLowerCase();
+    const tabletLower = (incident.tablet_incident_number || incident.tablet_number || '').toString().toLowerCase();
     const authorLower = (incident.author_name || '').toLowerCase();
     const gangsText = Array.isArray(incident.gang_names) ? incident.gang_names.join(' ').toLowerCase() : '';
 
@@ -175,9 +233,15 @@ export function matchesOtherJurisdiction(incident, parsedSubjects = []) {
 
     for (const subj of parsedSubjects) {
         // 1. Direct code check (highest specificity)
-        if (subj.code && subj.code.length >= 3) {
+        if (subj.code && subj.code.length >= 2) {
             const codeLower = subj.code.toLowerCase();
-            if (fullBlob.includes(codeLower)) {
+            if (/^\d+$/.test(codeLower)) {
+                // Word boundary check for numeric IDs (e.g. 12345, #719)
+                const numRegex = new RegExp(`(?:^|[^0-9a-zA-Z])${codeLower}(?:$|[^0-9a-zA-Z])`, 'i');
+                if (numRegex.test(fullBlob)) {
+                    return { matches: true, matchedSubject: subj };
+                }
+            } else if (fullBlob.includes(codeLower)) {
                 return { matches: true, matchedSubject: subj };
             }
         }
@@ -200,7 +264,16 @@ export function matchesOtherJurisdiction(incident, parsedSubjects = []) {
             }
         }
 
-        // 3. Raw line check
+        // 3. Search terms check (includes "name | code", "name [code]", etc.)
+        if (Array.isArray(subj.searchTerms)) {
+            for (const term of subj.searchTerms) {
+                if (term && term.length >= 4 && fullBlob.includes(term)) {
+                    return { matches: true, matchedSubject: subj };
+                }
+            }
+        }
+
+        // 4. Raw line check
         if (subj.raw && subj.raw.length >= 4) {
             if (fullBlob.includes(subj.raw.toLowerCase())) {
                 return { matches: true, matchedSubject: subj };
