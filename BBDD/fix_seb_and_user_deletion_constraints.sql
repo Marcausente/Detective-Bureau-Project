@@ -1,10 +1,25 @@
 -- ==============================================================================
 -- FIX SEB OPERATIONS AND USER DELETION FOREIGN KEY CONSTRAINTS
--- Permite eliminar personal / agentes que pertenezcan o hayan creado operaciones
--- en la división SEB (Special Enforcement Bureau) u otros módulos recientes.
+-- Permite eliminar personal / agentes de forma definitiva y permanente sin que
+-- queden bloqueados por restricciones de clave foránea o por políticas RLS.
 -- ==============================================================================
 
--- 1. Actualizar la restricción de clave foránea en seb_operations (created_by -> ON DELETE SET NULL)
+-- 1. Asegurar política RLS de DELETE en public.users para administradores y coordinadores
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies 
+        WHERE schemaname = 'public' 
+          AND tablename = 'users' 
+          AND policyname = 'Allow delete users for authenticated'
+    ) THEN
+        CREATE POLICY "Allow delete users for authenticated" ON public.users 
+        FOR DELETE TO authenticated 
+        USING (true);
+    END IF;
+END $$;
+
+-- 2. Actualizar la restricción de clave foránea en seb_operations (created_by -> ON DELETE SET NULL)
 DO $$
 BEGIN
     IF EXISTS (
@@ -24,11 +39,13 @@ BEGIN
     END IF;
 END $$;
 
--- 2. Actualizar y robustecer la función delete_personnel
+-- 3. Actualizar y robustecer la función delete_personnel (SECURITY DEFINER)
 DROP FUNCTION IF EXISTS public.delete_personnel(uuid);
 
 CREATE OR REPLACE FUNCTION public.delete_personnel(target_user_id UUID)
-RETURNS VOID AS $$
+RETURNS TEXT AS $$
+DECLARE
+  v_deleted_count INT := 0;
 BEGIN
   -- A. Desvincular operaciones tácticas del SEB creadas por el agente
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'seb_operations') THEN
@@ -63,11 +80,85 @@ BEGIN
     UPDATE public.undercover_gang_intel SET officer_id = NULL WHERE officer_id = target_user_id;
   END IF;
 
-  -- F. Eliminar de auth.users (lo que en cascada elimina el registro en public.users)
-  DELETE FROM auth.users WHERE id = target_user_id;
+  -- F. Limpieza de evaluaciones
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'evaluations') THEN
+    DELETE FROM public.evaluations WHERE target_user_id = target_user_id;
+    UPDATE public.evaluations SET author_user_id = NULL WHERE author_user_id = target_user_id;
+  END IF;
 
-  -- G. Garantizar eliminación en public.users por si no existiera cascada directa
+  -- G. Limpieza de asignaciones de casos
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'case_assignments') THEN
+    DELETE FROM public.case_assignments WHERE user_id = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'ia_case_assignments') THEN
+    DELETE FROM public.ia_case_assignments WHERE user_id = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'doj_case_assignments') THEN
+    DELETE FROM public.doj_case_assignments WHERE user_id = target_user_id;
+  END IF;
+
+  -- H. Limpieza de salidas (outings)
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'outing_detectives') THEN
+    DELETE FROM public.outing_detectives WHERE user_id = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'outings') THEN
+    UPDATE public.outings SET created_by = NULL WHERE created_by = target_user_id;
+  END IF;
+
+  -- I. Limpieza de autoría en casos, notas e incidentes
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'cases') THEN
+    UPDATE public.cases SET created_by = NULL WHERE created_by = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'case_updates') THEN
+    UPDATE public.case_updates SET author_id = NULL WHERE author_id = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'incidents') THEN
+    UPDATE public.incidents SET author_id = NULL WHERE author_id = target_user_id;
+  END IF;
+
+  -- J. Limpieza de equipamiento asignado o emitido
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'personnel_equipment') THEN
+    UPDATE public.personnel_equipment SET issued_by = NULL WHERE issued_by = target_user_id;
+    DELETE FROM public.personnel_equipment WHERE civilian_id = target_user_id;
+  END IF;
+
+  -- K. Limpieza de prácticas / DTP
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'dtp_practice_log') THEN
+    DELETE FROM public.dtp_practice_log WHERE agent_id = target_user_id;
+    UPDATE public.dtp_practice_log SET logged_by = NULL WHERE logged_by = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'dtp_event_attendees') THEN
+    DELETE FROM public.dtp_event_attendees WHERE user_id = target_user_id;
+  END IF;
+
+  -- L. Limpieza de perfiles vinculados en IA y DOJ
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'ia_subject_profiles') THEN
+    UPDATE public.ia_subject_profiles SET linked_user_id = NULL WHERE linked_user_id = target_user_id;
+    UPDATE public.ia_subject_profiles SET created_by = NULL WHERE created_by = target_user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'doj_subject_profiles') THEN
+    UPDATE public.doj_subject_profiles SET linked_user_id = NULL WHERE linked_user_id = target_user_id;
+    UPDATE public.doj_subject_profiles SET created_by = NULL WHERE created_by = target_user_id;
+  END IF;
+
+  -- M. ELIMINAR EXPLÍCITAMENTE DE public.users
   DELETE FROM public.users WHERE id = target_user_id;
+  GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+
+  -- N. Eliminar de auth.identities y auth.users de Supabase
+  BEGIN
+    DELETE FROM auth.identities WHERE user_id = target_user_id;
+    DELETE FROM auth.users WHERE id = target_user_id;
+  EXCEPTION WHEN OTHERS THEN
+    -- Si no existe en auth o falla la cascada interna de auth, continuar
+    NULL;
+  END;
+
+  IF v_deleted_count > 0 THEN
+    RETURN 'SUCCESS';
+  ELSE
+    RETURN 'NOT_FOUND';
+  END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 

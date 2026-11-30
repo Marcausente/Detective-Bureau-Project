@@ -625,7 +625,7 @@ function Personnel() {
         if (!window.confirm("¿Estás seguro de que deseas eliminar este agente? Esta acción no se puede deshacer.")) return;
 
         try {
-            // Desvincular preventivamente operaciones del SEB creadas por el agente para evitar bloqueos por FK
+            // 1. Desvincular preventivamente operaciones del SEB creadas por el agente para evitar bloqueos por FK
             try {
                 await supabase
                     .from('seb_operations')
@@ -635,16 +635,44 @@ function Personnel() {
                 console.warn('Could not unlink SEB operations before deletion:', sebErr);
             }
 
-            const { error } = await supabase.rpc('delete_personnel', { target_user_id: userId });
-            if (error) {
-                // Fallback direct delete if RPC fails
-                const fallback = await supabase.from('users').delete().eq('id', userId);
-                if (fallback.error) throw error;
+            // 2. Invocar la función RPC delete_personnel
+            let rpcError = null;
+            try {
+                const { error } = await supabase.rpc('delete_personnel', { target_user_id: userId });
+                if (error) rpcError = error;
+            } catch (err) {
+                rpcError = err;
             }
 
-            setUsers(users.filter(u => u.id !== userId));
+            // 3. Si hubo error en el RPC, intentar eliminación directa en public.users
+            let directError = null;
+            if (rpcError) {
+                const { error: dErr } = await supabase.from('users').delete().eq('id', userId);
+                if (dErr) directError = dErr;
+            }
+
+            // 4. Verificación estricta: comprobar si el usuario todavía existe en la base de datos
+            const { data: stillExists } = await supabase
+                .from('users')
+                .select('id')
+                .eq('id', userId)
+                .maybeSingle();
+
+            if (stillExists) {
+                const failureReason = rpcError?.message || directError?.message || 'La base de datos denegó la eliminación (restricción de clave foránea o permisos RLS).';
+                throw new Error(
+                    `${failureReason}\n\nPara solucionar esto de raíz, es necesario ejecutar el script SQL "fix_seb_and_user_deletion_constraints.sql" en el SQL Editor de tu panel de Supabase.`
+                );
+            }
+
+            // 5. Solo si se confirmó que fue eliminado de la base de datos, actualizar la UI
+            setUsers(prev => prev.filter(u => u.id !== userId));
+            alert("✓ Agente eliminado permanentemente de la base de datos.");
         } catch (err) {
-            alert('Error deleting user: ' + err.message);
+            console.error('Error al eliminar usuario:', err);
+            alert('Error al eliminar agente: ' + err.message);
+            // Sincronizar el listado real desde la base de datos
+            await fetchUsers();
         }
     };
 
