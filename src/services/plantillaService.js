@@ -121,8 +121,14 @@ export function isPlaceholderAgent(a) {
     const cleanApellido = (a.apellido || '').trim();
     const cleanUser = (a.username || '').trim().toLowerCase();
 
-    const isBlankOrDash = (str) => !str || str === '--' || str === '-' || str === '—' || str.toLowerCase() === 'reserva' || str.toLowerCase() === 'vacante' || str.toLowerCase() === '[reserva]' || str.toLowerCase() === '[reserv.]';
-    const isReservationUser = (u) => !u || u === '--' || u.includes('[reserv') || u.includes('[reserva') || u === 'reserva' || u === 'reservado' || u === 'vacante';
+    const isBlankOrDash = (str) => {
+        const s = (str || '').toLowerCase();
+        return !s || s === '--' || s === '-' || s === '—' || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === '[reserva]' || s === '[reserv.]' || s === '[reservado]' || s === '[libre]' || s === 'libre';
+    };
+    const isReservationUser = (u) => {
+        const s = (u || '').toLowerCase();
+        return !s || s === '--' || s.includes('[reserv') || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === 'libre' || s === '[libre]';
+    };
 
     // 1. If it has a real name (first or last) or a real non-reservation username, it CANNOT be a placeholder
     if (!isBlankOrDash(cleanNombre) || !isBlankOrDash(cleanApellido)) {
@@ -155,6 +161,73 @@ export function isRealAgent(a) {
 }
 
 /**
+ * Normalizes a badge string (removes leading '#' and extra spaces).
+ */
+export function normalizeBadge(placa) {
+    if (placa === null || placa === undefined) return '';
+    return String(placa).trim().replace(/^#+/, '').trim();
+}
+
+/**
+ * Compares two badge strings accurately:
+ * - If both are purely numeric, compares numerically ("0701" === "701").
+ * - Otherwise compares case-insensitively ("A-701" !== "B-701").
+ */
+export function badgesMatch(p1, p2) {
+    const n1 = normalizeBadge(p1);
+    const n2 = normalizeBadge(p2);
+    if (!n1 || !n2) return false;
+    if (/^\d+$/.test(n1) && /^\d+$/.test(n2)) {
+        return parseInt(n1, 10) === parseInt(n2, 10);
+    }
+    return n1.toLowerCase() === n2.toLowerCase();
+}
+
+/**
+ * Deduplicates placeholders and removes placeholders whose badge is already occupied by a real agent.
+ * Optionally collects removed placeholder IDs into `removedIdsOut`.
+ */
+export function cleanupDuplicatePlaceholders(agentsList = [], removedIdsOut = []) {
+    const occupiedBadges = [];
+    agentsList.forEach(a => {
+        if (!a || a.is_divider || isPlaceholderAgent(a)) return;
+        const b = normalizeBadge(a.no_placa);
+        if (b) occupiedBadges.push(b);
+    });
+
+    const seenPlaceholderBadges = [];
+    const cleaned = [];
+
+    for (const item of agentsList) {
+        if (!item) continue;
+        if (item.is_divider || !isPlaceholderAgent(item)) {
+            cleaned.push(item);
+            continue;
+        }
+
+        const badge = normalizeBadge(item.no_placa);
+        if (!badge) {
+            cleaned.push(item);
+            continue;
+        }
+
+        // Remove if badge is occupied by a real agent OR if we already kept a placeholder for this badge
+        const isOccupied = occupiedBadges.some(ob => badgesMatch(ob, badge));
+        const isDupPlaceholder = seenPlaceholderBadges.some(sb => badgesMatch(sb, badge));
+
+        if (isOccupied || isDupPlaceholder) {
+            if (item.id) removedIdsOut.push(item.id);
+            continue;
+        }
+
+        seenPlaceholderBadges.push(badge);
+        cleaned.push(item);
+    }
+
+    return cleaned;
+}
+
+/**
  * Finds all vacant badges for a rank (in Modo Reserva de Placas).
  */
 export function findVacantBadgesForRank(rankName, ranks = [], agents = []) {
@@ -164,26 +237,30 @@ export function findVacantBadgesForRank(rankName, ranks = [], agents = []) {
     const baremoBadges = parseBadgeRange(baremoStr);
 
     // Badges occupied by real/active agents
-    const occupied = new Set(
-        agents
-            .filter(isRealAgent)
-            .map(a => (a.no_placa || '').trim())
-            .filter(Boolean)
-    );
-
-    // Placeholders already in the roster for this rank
-    const existingPlaceholders = agents
-        .filter(a => !a.is_divider && isPlaceholderAgent(a) && (a.rank_name || '').trim().toLowerCase() === rankName.trim().toLowerCase())
-        .map(a => (a.no_placa || '').trim())
+    const occupiedBadges = agents
+        .filter(isRealAgent)
+        .map(a => normalizeBadge(a.no_placa))
         .filter(Boolean);
 
-    const vacantList = [
-        ...baremoBadges.filter(b => !occupied.has(b)),
-        ...existingPlaceholders
-    ];
+    // Placeholders already in the roster for this rank (excluding any that collide with occupied real agents)
+    const existingPlaceholders = agents
+        .filter(a => !a.is_divider && isPlaceholderAgent(a) && (a.rank_name || '').trim().toLowerCase() === rankName.trim().toLowerCase())
+        .map(a => normalizeBadge(a.no_placa))
+        .filter(b => b && !occupiedBadges.some(ob => badgesMatch(ob, b)));
 
-    const unique = [...new Set(vacantList)];
-    return unique.sort((a, b) => {
+    const vacantList = [];
+    const pushIfUnique = (badge) => {
+        const clean = normalizeBadge(badge);
+        if (!clean) return;
+        if (occupiedBadges.some(ob => badgesMatch(ob, clean))) return;
+        if (vacantList.some(vb => badgesMatch(vb, clean))) return;
+        vacantList.push(clean);
+    };
+
+    baremoBadges.forEach(pushIfUnique);
+    existingPlaceholders.forEach(pushIfUnique);
+
+    return vacantList.sort((a, b) => {
         const numA = parseInt(a, 10);
         const numB = parseInt(b, 10);
         if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
@@ -910,14 +987,20 @@ export async function savePlantillaAgent(agentData) {
         const dividerTitle = (agentData.title || agentData.divider_title || agentData.nombre || '').trim().toUpperCase();
         const dividerColor = agentData.color || agentData.divider_color || '#3b82f6';
         const dividerIcon = agentData.icon || agentData.divider_icon || '📁';
-        const cleanPlaca = (agentData.no_placa || '').trim();
+        const cleanPlaca = normalizeBadge(agentData.no_placa);
 
         const cleanNombre = isDivider ? dividerTitle : (agentData.nombre || '').trim();
         const cleanApellido = isDivider ? '' : (agentData.apellido || '').trim();
         const cleanUser = isDivider ? '' : (agentData.username || '').trim();
 
-        const isBlankOrDash = (str) => !str || str === '--' || str === '-' || str === '—' || str.toLowerCase() === 'reserva' || str.toLowerCase() === 'vacante' || str.toLowerCase() === '[reserva]' || str.toLowerCase() === '[reserv.]';
-        const isReservationUser = (u) => !u || u === '--' || u.toLowerCase().includes('[reserv') || u.toLowerCase().includes('[reserva') || u.toLowerCase() === 'reserva' || u.toLowerCase() === 'reservado' || u.toLowerCase() === 'vacante';
+        const isBlankOrDash = (str) => {
+            const s = (str || '').toLowerCase();
+            return !s || s === '--' || s === '-' || s === '—' || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === '[reserva]' || s === '[reserv.]' || s === '[reservado]' || s === '[libre]' || s === 'libre';
+        };
+        const isReservationUser = (u) => {
+            const s = (u || '').toLowerCase();
+            return !s || s === '--' || s.includes('[reserv') || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === 'libre' || s === '[libre]';
+        };
         const hasRealIdentity = !isBlankOrDash(cleanNombre) || !isBlankOrDash(cleanApellido) || (!isReservationUser(cleanUser) && Boolean(cleanUser));
 
         const isActuallyPlaceholder = isDivider 
@@ -952,18 +1035,11 @@ export async function savePlantillaAgent(agentData) {
         // 1. Fetch FRESH server roster to avoid race condition and overwriting concurrent changes
         const currentList = await fetchPlantillaAgents();
 
-        // 2. Validate badge collision against fresh server data
+        // 2. Validate badge collision against fresh server data (excluding dividers and placeholders)
         if (cleanPlaca && !finalAgent.is_placeholder && !finalAgent.is_divider) {
-            const targetPlacaNum = parseBadgeNum(cleanPlaca);
             const conflict = currentList.find(a => {
                 if (a.id === finalAgent.id || a.is_divider || isPlaceholderAgent(a) || a.is_placeholder) return false;
-                const aPlaca = (a.no_placa || '').trim();
-                if (!aPlaca) return false;
-                const aPlacaNum = parseBadgeNum(aPlaca);
-                if (!isNaN(targetPlacaNum) && !isNaN(aPlacaNum)) {
-                    return targetPlacaNum === aPlacaNum;
-                }
-                return aPlaca.toLowerCase() === cleanPlaca.toLowerCase();
+                return badgesMatch(a.no_placa, cleanPlaca);
             });
 
             if (conflict) {
@@ -975,35 +1051,42 @@ export async function savePlantillaAgent(agentData) {
         // 3. Placement & Placeholder substitution based on Plantilla Mode ('reservas' vs 'libre')
         const mode = agentData.plantillaMode || (await fetchPlantillaMode());
         const oldAgent = !isNew ? currentList.find(a => a.id === finalAgent.id) : null;
-        const badgeChanged = isNew || (oldAgent && (oldAgent.no_placa || '').trim() !== cleanPlaca);
+        const oldWasReal = Boolean(oldAgent && !isPlaceholderAgent(oldAgent));
+        const prevPlaca = normalizeBadge(agentData.previousPlaca || oldAgent?.no_placa || '');
+        const prevRank = (agentData.previousRank || oldAgent?.rank_name || '').trim();
+        const badgeChanged = isNew || !oldAgent || !badgesMatch(prevPlaca, cleanPlaca);
         const isRankChanged = Boolean(
             !isNew && 
             oldAgent && 
-            oldAgent.rank_name && 
+            prevRank && 
             finalAgent.rank_name && 
-            (oldAgent.rank_name.trim().toLowerCase() !== finalAgent.rank_name.trim().toLowerCase() || agentData.rankChanged) &&
+            (prevRank.toLowerCase() !== finalAgent.rank_name.trim().toLowerCase() || agentData.rankChanged) &&
             !finalAgent.is_placeholder
         );
 
+        let workingList = [...currentList];
         let updatedList;
-        let replacedPlaceholderId = null;
+        let removedPlaceholderIds = [];
+        let createdVacancyRow = null;
 
         if (isDivider) {
-            const exists = currentList.findIndex(a => a.id === finalAgent.id);
+            const exists = workingList.findIndex(a => a.id === finalAgent.id);
             if (exists >= 0) {
-                updatedList = currentList.map(a => a.id === finalAgent.id ? { ...a, ...finalAgent } : a);
+                updatedList = workingList.map(a => a.id === finalAgent.id ? { ...a, ...finalAgent } : a);
             } else {
-                updatedList = [...currentList, finalAgent];
+                updatedList = [...workingList, finalAgent];
             }
-        } else if (mode === 'reservas' && isRankChanged) {
+        } else if (mode === 'reservas' && oldAgent && prevPlaca && !badgesMatch(prevPlaca, cleanPlaca) && (oldWasReal || !finalAgent.is_placeholder)) {
             // MODO RESERVA DE PLACAS:
-            // Al cambiar de rango, la placa anterior queda como vacante reservada en el rango antiguo,
-            // y el agente pasa a ocupar su nueva placa en el nuevo rango.
-            const prevPlaca = (agentData.previousPlaca || oldAgent?.no_placa || '').trim();
-            const prevRank = (agentData.previousRank || oldAgent?.rank_name || '').trim();
+            // Al cambiar la placa de un agente activo (con o sin cambio de rango),
+            // o al asignar a una nueva placa desde una plaza existente,
+            // la placa anterior queda libre como casilla [Reserva] en su rango anterior (si no está duplicada).
+            const alreadyHasPrev = workingList.some(a =>
+                a.id !== finalAgent.id && !a.is_divider && badgesMatch(a.no_placa, prevPlaca)
+            );
 
-            if (prevPlaca) {
-                const vacancyRow = {
+            if (!alreadyHasPrev) {
+                createdVacancyRow = {
                     id: crypto.randomUUID(),
                     username: '',
                     email: '',
@@ -1017,54 +1100,76 @@ export async function savePlantillaAgent(agentData) {
                     notes: '',
                     avatar_url: '',
                     is_placeholder: true,
-                    order_index: oldAgent?.order_index || 0,
+                    order_index: oldAgent.order_index || 0,
                     updated_at: new Date().toISOString()
                 };
 
-                const oldIdx = currentList.findIndex(a => a.id === finalAgent.id);
+                const oldIdx = workingList.findIndex(a => a.id === finalAgent.id);
                 if (oldIdx >= 0) {
-                    currentList[oldIdx] = vacancyRow;
+                    workingList[oldIdx] = createdVacancyRow;
                 } else {
-                    currentList.push(vacancyRow);
+                    workingList.push(createdVacancyRow);
                 }
+            } else {
+                workingList = workingList.filter(a => a.id !== finalAgent.id);
             }
 
-            const placement = placeOrSubstituteAgent(finalAgent, currentList, { mode: 'reservas' });
+            const placement = placeOrSubstituteAgent(finalAgent, workingList, { mode: 'reservas' });
             updatedList = placement.updatedList;
-            replacedPlaceholderId = placement.replacedPlaceholderId;
+            if (Array.isArray(placement.removedPlaceholderIds)) {
+                removedPlaceholderIds.push(...placement.removedPlaceholderIds);
+            } else if (placement.replacedPlaceholderId) {
+                removedPlaceholderIds.push(placement.replacedPlaceholderId);
+            }
+        } else if (mode === 'reservas' && isRankChanged) {
+            // Cambio de rango manteniendo la misma placa en Modo Reserva: recolocar en nueva sección
+            const placement = placeOrSubstituteAgent(finalAgent, workingList, { mode: 'reservas' });
+            updatedList = placement.updatedList;
+            if (Array.isArray(placement.removedPlaceholderIds)) {
+                removedPlaceholderIds.push(...placement.removedPlaceholderIds);
+            } else if (placement.replacedPlaceholderId) {
+                removedPlaceholderIds.push(placement.replacedPlaceholderId);
+            }
         } else if (mode === 'libre' && isRankChanged) {
             // MODO LIBRE:
-            // Al cambiar de rango, mantiene su misma placa y simplemente se recoloca en la seccion del nuevo rango.
-            // NO se genera ninguna casilla vacante.
-            const placement = placeOrSubstituteAgent(finalAgent, currentList, { mode: 'libre' });
+            // Al cambiar de rango, mantiene su misma placa y simplemente se recoloca en la sección del nuevo rango.
+            const placement = placeOrSubstituteAgent(finalAgent, workingList, { mode: 'libre' });
             updatedList = placement.updatedList;
         } else if (badgeChanged || !oldAgent) {
-            const placement = placeOrSubstituteAgent(finalAgent, currentList, { mode });
+            const placement = placeOrSubstituteAgent(finalAgent, workingList, { mode });
             updatedList = placement.updatedList;
-            replacedPlaceholderId = placement.replacedPlaceholderId;
+            if (Array.isArray(placement.removedPlaceholderIds)) {
+                removedPlaceholderIds.push(...placement.removedPlaceholderIds);
+            } else if (placement.replacedPlaceholderId) {
+                removedPlaceholderIds.push(placement.replacedPlaceholderId);
+            }
         } else {
-            const exists = currentList.some(a => a.id === finalAgent.id);
+            const exists = workingList.some(a => a.id === finalAgent.id);
             if (exists) {
-                updatedList = currentList.map(a => a.id === finalAgent.id ? finalAgent : a);
+                updatedList = workingList.map(a => a.id === finalAgent.id ? finalAgent : a);
             } else {
-                const placement = placeOrSubstituteAgent(finalAgent, currentList, { mode });
+                const placement = placeOrSubstituteAgent(finalAgent, workingList, { mode });
                 updatedList = placement.updatedList;
-                replacedPlaceholderId = placement.replacedPlaceholderId;
+                if (Array.isArray(placement.removedPlaceholderIds)) {
+                    removedPlaceholderIds.push(...placement.removedPlaceholderIds);
+                } else if (placement.replacedPlaceholderId) {
+                    removedPlaceholderIds.push(placement.replacedPlaceholderId);
+                }
             }
         }
 
-        // If a placeholder was replaced, remove it from list
-        if (replacedPlaceholderId) {
-            updatedList = updatedList.filter(a => a.id !== replacedPlaceholderId);
-            if (isUUID(replacedPlaceholderId)) {
-                supabase.from('plantilla_agents').delete().eq('id', replacedPlaceholderId).then(() => {}).catch(() => {});
-            }
+        // Clean up any replaced or duplicate placeholders in Modo Reservas BEFORE persistence
+        if (mode === 'reservas' && !isDivider) {
+            updatedList = cleanupDuplicatePlaceholders(updatedList, removedPlaceholderIds);
         }
+
+        const uniqueRemovedIds = [...new Set(removedPlaceholderIds)].filter(id => id && id !== finalAgent.id);
 
         // 4. Normalize order indices
         const finalList = updatedList.map((item, idx) => ({ ...item, order_index: idx + 1 }));
 
-        // 5. ATOMIC PERSISTENCE to app_settings (primary store)
+        // 5. ATOMIC PERSISTENCE to app_settings FIRST (primary source of truth)
+        // Must complete BEFORE any mirror writes/deletes to plantilla_agents to avoid realtime refetch races!
         const { error: appErr } = await supabase.from('app_settings').upsert({
             key: 'plantilla_agents',
             value: JSON.stringify(finalList),
@@ -1076,25 +1181,54 @@ export async function savePlantillaAgent(agentData) {
             throw appErr;
         }
 
-        // 6. Safe mirror to Postgres plantilla_agents table
+        // 6. Safe mirror to Postgres plantilla_agents table AFTER app_settings is committed
+        for (const rmId of uniqueRemovedIds) {
+            if (isUUID(rmId)) {
+                supabase.from('plantilla_agents').delete().eq('id', rmId).then(() => {}).catch(() => {});
+            }
+        }
+
+        if (createdVacancyRow && isUUID(createdVacancyRow.id)) {
+            const savedVacancy = finalList.find(a => a.id === createdVacancyRow.id);
+            if (savedVacancy) {
+                supabase.from('plantilla_agents').upsert({
+                    id: savedVacancy.id,
+                    username: '',
+                    email: '',
+                    nombre: '',
+                    apellido: '',
+                    no_placa: savedVacancy.no_placa,
+                    rank_name: savedVacancy.rank_name,
+                    divisions: [],
+                    activity_status: 'Activo',
+                    notes: '',
+                    avatar_url: '',
+                    order_index: savedVacancy.order_index,
+                    is_placeholder: true,
+                    updated_at: savedVacancy.updated_at
+                }).then(() => {}).catch(() => {});
+            }
+        }
+
         if (isUUID(finalAgent.id)) {
+            const savedFinal = finalList.find(a => a.id === finalAgent.id) || finalAgent;
             const dbPayload = {
-                id: finalAgent.id,
-                username: finalAgent.username,
-                email: finalAgent.email,
-                nombre: finalAgent.nombre,
-                apellido: finalAgent.apellido,
-                no_placa: finalAgent.no_placa,
-                rank_id: finalAgent.rank_id,
-                rank_name: finalAgent.rank_name,
-                divisions: finalAgent.divisions,
-                activity_status: finalAgent.activity_status,
-                last_promotion_date: finalAgent.last_promotion_date,
-                notes: finalAgent.notes,
-                avatar_url: finalAgent.avatar_url,
-                order_index: finalAgent.order_index,
-                is_placeholder: finalAgent.is_placeholder,
-                updated_at: finalAgent.updated_at
+                id: savedFinal.id,
+                username: savedFinal.username,
+                email: savedFinal.email,
+                nombre: savedFinal.nombre,
+                apellido: savedFinal.apellido,
+                no_placa: savedFinal.no_placa,
+                rank_id: savedFinal.rank_id,
+                rank_name: savedFinal.rank_name,
+                divisions: savedFinal.divisions,
+                activity_status: savedFinal.activity_status,
+                last_promotion_date: savedFinal.last_promotion_date,
+                notes: savedFinal.notes,
+                avatar_url: savedFinal.avatar_url,
+                order_index: savedFinal.order_index,
+                is_placeholder: savedFinal.is_placeholder,
+                updated_at: savedFinal.updated_at
             };
             supabase.from('plantilla_agents').upsert(dbPayload).then(() => {}).catch(e => console.warn('DB agent mirror warning:', e));
         }
@@ -1185,10 +1319,6 @@ export async function savePlantillaDivider(dividerData, insertPosition = null) {
  */
 export async function deletePlantillaAgent(agentId) {
     try {
-        if (isUUID(agentId)) {
-            supabase.from('plantilla_agents').delete().eq('id', agentId).then(() => {}).catch(e => console.warn('DB delete agent warning:', e));
-        }
-
         const currentList = await fetchPlantillaAgents();
         const updatedList = currentList.filter(a => a.id !== agentId).map((item, idx) => ({
             ...item,
@@ -1202,6 +1332,10 @@ export async function deletePlantillaAgent(agentId) {
         }, { onConflict: 'key' });
 
         if (appErr) throw appErr;
+
+        if (isUUID(agentId)) {
+            supabase.from('plantilla_agents').delete().eq('id', agentId).then(() => {}).catch(e => console.warn('DB delete agent warning:', e));
+        }
 
         await broadcastPlantillaEvent('roster_changed', {
             agents: updatedList,
@@ -1564,31 +1698,48 @@ export function findClosestDividerForBadge(targetPlaca, dividers = [], dividerSe
 export function placeOrSubstituteAgent(agentToPlace, currentAgents = [], options = {}) {
     const mode = options.mode || 'reservas';
     const targetPlaca = parseBadgeNum(agentToPlace.no_placa);
-    const targetPlacaStr = (agentToPlace.no_placa || '').trim();
-    const targetRank = (agentToPlace.rank_name || '').toLowerCase();
+    const targetPlacaStr = normalizeBadge(agentToPlace.no_placa);
+    const targetRank = (agentToPlace.rank_name || '').trim().toLowerCase();
 
     // 1. IN MODO RESERVAS: Placeholder / Casilla Reservada substitution
     if (mode === 'reservas' && targetPlacaStr && !isPlaceholderAgent(agentToPlace)) {
-        const placeholderIndex = currentAgents.findIndex(a =>
+        const matchingPlaceholders = currentAgents.filter(a =>
             !a.is_divider &&
             isPlaceholderAgent(a) &&
             a.id !== agentToPlace.id &&
-            (
-                (!isNaN(targetPlaca) && parseBadgeNum(a.no_placa) === targetPlaca) ||
-                ((a.no_placa || '').trim().toLowerCase() === targetPlacaStr.toLowerCase())
-            )
+            badgesMatch(a.no_placa, targetPlacaStr)
         );
 
-        if (placeholderIndex >= 0) {
-            const replaced = currentAgents[placeholderIndex];
-            const listWithoutSelf = currentAgents.filter(a => a.id !== agentToPlace.id);
-            const targetIdx = listWithoutSelf.findIndex(a => a.id === replaced.id);
-            const updated = [...listWithoutSelf];
-            updated[targetIdx] = { ...agentToPlace };
-            return {
-                updatedList: updated.map((item, idx) => ({ ...item, order_index: idx + 1 })),
-                replacedPlaceholderId: replaced.id
-            };
+        if (matchingPlaceholders.length > 0) {
+            const removedIds = matchingPlaceholders.map(p => p.id).filter(Boolean);
+            // Prefer the placeholder whose rank matches the agent's rank
+            const bestPlaceholder = matchingPlaceholders.find(p =>
+                (p.rank_name || '').trim().toLowerCase() === targetRank
+            ) || matchingPlaceholders[0];
+
+            const bestRank = (bestPlaceholder.rank_name || '').trim().toLowerCase();
+            const sameRankOrNoConflict = !targetRank || !bestRank || bestRank === targetRank;
+
+            // Remove self and all OTHER duplicate placeholders for this badge
+            const otherDupIds = new Set(removedIds.filter(id => id !== bestPlaceholder.id));
+            const listWithoutSelfAndDups = currentAgents.filter(a => a.id !== agentToPlace.id && !otherDupIds.has(a.id));
+
+            if (sameRankOrNoConflict) {
+                const targetIdx = listWithoutSelfAndDups.findIndex(a => a.id === bestPlaceholder.id);
+                if (targetIdx >= 0) {
+                    const updated = [...listWithoutSelfAndDups];
+                    updated[targetIdx] = { ...agentToPlace };
+                    return {
+                        updatedList: updated.map((item, idx) => ({ ...item, order_index: idx + 1 })),
+                        replacedPlaceholderId: bestPlaceholder.id,
+                        removedPlaceholderIds: removedIds
+                    };
+                }
+            } else {
+                // If placeholder belonged to a different rank, remove it as well and fall through to place in targetRank's section
+                currentAgents = listWithoutSelfAndDups.filter(a => a.id !== bestPlaceholder.id);
+                options = { ...options, _extraRemovedIds: removedIds };
+            }
         }
     }
 
@@ -1697,7 +1848,8 @@ export function placeOrSubstituteAgent(agentToPlace, currentAgents = [], options
 
     return {
         updatedList: result.map((item, idx) => ({ ...item, order_index: idx + 1 })),
-        replacedPlaceholderId: null
+        replacedPlaceholderId: null,
+        removedPlaceholderIds: Array.isArray(options._extraRemovedIds) ? options._extraRemovedIds : []
     };
 }
 
@@ -1912,8 +2064,57 @@ export async function archivePlantillaAgent(agent, { reason = '', isBanned = fal
             archived_at: new Date().toISOString()
         };
 
-        // 1. Remove from active agents
-        await deletePlantillaAgent(agent.id);
+        // 1. Remove from active agents (or replace with [Reserva] vacancy in Modo Reserva)
+        const mode = await fetchPlantillaMode();
+        const placaClean = normalizeBadge(agent.no_placa);
+        if (mode === 'reservas' && !isPlaceholderAgent(agent) && placaClean) {
+            const currentList = await fetchPlantillaAgents();
+            const alreadyHasOther = currentList.some(a =>
+                a.id !== agent.id && !a.is_divider && badgesMatch(a.no_placa, placaClean)
+            );
+            if (!alreadyHasOther) {
+                const vacancyRow = {
+                    id: crypto.randomUUID(),
+                    username: '',
+                    email: '',
+                    nombre: '',
+                    apellido: '',
+                    no_placa: placaClean,
+                    rank_name: (agent.rank_name || agent.rango || '').trim(),
+                    divisions: [],
+                    activity_status: 'Activo',
+                    valoracion: '',
+                    notes: '',
+                    avatar_url: '',
+                    is_placeholder: true,
+                    order_index: agent.order_index || 0,
+                    updated_at: new Date().toISOString()
+                };
+                const updatedList = currentList
+                    .map(a => a.id === agent.id ? vacancyRow : a)
+                    .map((item, idx) => ({ ...item, order_index: idx + 1 }));
+
+                const { error: appErr } = await supabase.from('app_settings').upsert({
+                    key: 'plantilla_agents',
+                    value: JSON.stringify(updatedList),
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'key' });
+                if (appErr) throw appErr;
+
+                if (isUUID(agent.id)) {
+                    supabase.from('plantilla_agents').delete().eq('id', agent.id).then(() => {}).catch(() => {});
+                }
+                await broadcastPlantillaEvent('roster_changed', {
+                    agents: updatedList,
+                    action: 'ARCHIVE_TO_VACANCY',
+                    agentId: agent.id
+                });
+            } else {
+                await deletePlantillaAgent(agent.id);
+            }
+        } else {
+            await deletePlantillaAgent(agent.id);
+        }
 
         // 2. Add to archived list in app_settings
         const currentArchived = await fetchArchivedAgents();
@@ -2083,7 +2284,7 @@ export function syncRankVacancies(currentAgents = [], ranks = []) {
     ranks.forEach(rank => {
         const baremoStr = getRankBaremo(rank);
         if (baremoStr) {
-            const badges = new Set(parseBadgeRange(baremoStr).map(b => b.trim().toLowerCase()));
+            const badges = parseBadgeRange(baremoStr).map(b => normalizeBadge(b)).filter(Boolean);
             rankBaremoMap.set((rank.name || '').trim().toLowerCase(), badges);
         }
     });
@@ -2094,18 +2295,22 @@ export function syncRankVacancies(currentAgents = [], ranks = []) {
         const rName = (a.rank_name || '').trim().toLowerCase();
         if (!rankBaremoMap.has(rName)) return true; // keep if rank has no configured baremo
         const allowedBadges = rankBaremoMap.get(rName);
-        const placa = (a.no_placa || '').trim().toLowerCase();
-        return allowedBadges.has(placa);
+        const placa = normalizeBadge(a.no_placa);
+        return allowedBadges.some(ab => badgesMatch(ab, placa));
     });
 
-    // 2. Add missing placeholders for baremo badges
+    // 2. Deduplicate any existing duplicate placeholders or collisions with real agents
+    list = cleanupDuplicatePlaceholders(list);
+
+    // 3. Add missing placeholders for baremo badges
     ranks.forEach(rank => {
         const baremoStr = getRankBaremo(rank);
         if (!baremoStr) return;
         const badges = parseBadgeRange(baremoStr);
         badges.forEach(badge => {
-            const clean = badge.trim();
-            const exists = list.some(a => !a.is_divider && (a.no_placa || '').trim().toLowerCase() === clean.toLowerCase());
+            const clean = normalizeBadge(badge);
+            if (!clean) return;
+            const exists = list.some(a => !a.is_divider && badgesMatch(a.no_placa, clean));
             if (!exists) {
                 const placeholder = {
                     id: crypto.randomUUID(),
@@ -2129,6 +2334,8 @@ export function syncRankVacancies(currentAgents = [], ranks = []) {
             }
         });
     });
+
+    list = cleanupDuplicatePlaceholders(list);
     return list.map((item, idx) => ({ ...item, order_index: idx + 1 }));
 }
 

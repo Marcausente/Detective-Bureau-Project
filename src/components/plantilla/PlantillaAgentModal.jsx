@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../../supabaseClient';
 import { uploadImageToStorage } from '../../utils/imageStorage';
-import { calculatePromotionDays, DEFAULT_VALORACIONES, hexToRgba, findVacantBadgesForRank, isPlaceholderAgent } from '../../services/plantillaService';
+import { calculatePromotionDays, DEFAULT_VALORACIONES, hexToRgba, findVacantBadgesForRank, isPlaceholderAgent, badgesMatch, normalizeBadge } from '../../services/plantillaService';
 
 export default function PlantillaAgentModal({ agent, agents = [], ranks, divisions, valoraciones = [], plantillaMode = 'reservas', onClose, onSave }) {
     const isEdit = Boolean(agent && agent.id);
@@ -88,17 +88,20 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
     };
 
     const handleSelectSystemUser = (u) => {
-        setFormData(prev => ({
-            ...prev,
-            username: u.username || prev.username,
-            email: u.email || prev.email,
-            nombre: u.nombre || prev.nombre,
-            apellido: u.apellido || prev.apellido,
-            no_placa: u.no_placa || prev.no_placa,
-            avatar_url: u.avatar_url || prev.avatar_url,
-            rank_name: u.rango || prev.rank_name,
-            is_placeholder: false
-        }));
+        setFormData(prev => {
+            const keepReservedSlot = !isModoLibre && isEdit && isInitialPlaceholder && Boolean((prev.no_placa || '').trim());
+            return {
+                ...prev,
+                username: u.username || prev.username,
+                email: u.email || prev.email,
+                nombre: u.nombre || prev.nombre,
+                apellido: u.apellido || prev.apellido,
+                no_placa: keepReservedSlot ? prev.no_placa : (u.no_placa || prev.no_placa),
+                avatar_url: u.avatar_url || prev.avatar_url,
+                rank_name: keepReservedSlot ? (prev.rank_name || u.rango) : (u.rango || prev.rank_name),
+                is_placeholder: false
+            };
+        });
         setShowUserDropdown(false);
         setUserSearch('');
     };
@@ -127,31 +130,30 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            const cleanPlaca = (formData.no_placa || '').trim();
+            const cleanPlaca = normalizeBadge(formData.no_placa);
             const cleanNombre = (formData.nombre || '').trim();
             const cleanApellido = (formData.apellido || '').trim();
             const cleanUser = (formData.username || '').trim();
 
-            const isBlankOrDash = (str) => !str || str === '--' || str === '-' || str === '—' || str.toLowerCase() === 'reserva' || str.toLowerCase() === 'vacante' || str.toLowerCase() === '[reserva]' || str.toLowerCase() === '[reserv.]';
-            const isReservationUser = (u) => !u || u === '--' || u.toLowerCase().includes('[reserv') || u.toLowerCase().includes('[reserva') || u.toLowerCase() === 'reserva' || u.toLowerCase() === 'reservado' || u.toLowerCase() === 'vacante';
+            const isBlankOrDash = (str) => {
+                const s = (str || '').toLowerCase();
+                return !s || s === '--' || s === '-' || s === '—' || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === '[reserva]' || s === '[reserv.]' || s === '[reservado]' || s === '[libre]' || s === 'libre';
+            };
+            const isReservationUser = (u) => {
+                const s = (u || '').toLowerCase();
+                return !s || s === '--' || s.includes('[reserv') || s === 'reserva' || s === 'reservado' || s === 'vacante' || s === 'libre' || s === '[libre]';
+            };
             const hasRealIdentity = !isBlankOrDash(cleanNombre) || !isBlankOrDash(cleanApellido) || (!isReservationUser(cleanUser) && Boolean(cleanUser));
 
             const finalIsPlaceholder = hasRealIdentity ? false : Boolean(formData.is_placeholder);
 
             if (cleanPlaca && !finalIsPlaceholder) {
-                const targetPlacaNum = parseInt(cleanPlaca.replace(/\D/g, ''), 10);
                 const conflict = agents.find(a => {
                     if (a.is_divider) return false;
                     // Reservations / placeholders can be substituted, so they are not real conflicts
-                    if (isPlaceholderAgent(a) || (!a.nombre?.trim() && !a.apellido?.trim())) return false;
+                    if (isPlaceholderAgent(a)) return false;
                     if (agent?.id && a.id === agent.id) return false;
-                    const aPlaca = (a.no_placa || '').trim();
-                    if (!aPlaca) return false;
-                    const aPlacaNum = parseInt(aPlaca.replace(/\D/g, ''), 10);
-                    if (!isNaN(targetPlacaNum) && !isNaN(aPlacaNum)) {
-                        return targetPlacaNum === aPlacaNum;
-                    }
-                    return aPlaca.toLowerCase() === cleanPlaca.toLowerCase();
+                    return badgesMatch(a.no_placa, cleanPlaca);
                 });
 
                 if (conflict) {
@@ -166,6 +168,7 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
             const payload = {
                 ...(agent?.id ? { id: agent.id } : {}),
                 ...formData,
+                no_placa: cleanPlaca,
                 is_placeholder: finalIsPlaceholder,
                 rank_id: rankObj?.id || null,
                 order_index: agent?.order_index !== undefined ? agent.order_index : 999,
@@ -177,7 +180,7 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
             await onSave(payload);
             onClose();
         } catch (err) {
-            alert('Error guardando agente: ' + err.message);
+            console.error('Error guardando agente en modal:', err);
         } finally {
             setSaving(false);
         }
@@ -286,11 +289,30 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
                                     <input
                                         type="checkbox"
                                         checked={formData.is_placeholder}
-                                        onChange={e => setFormData({ ...formData, is_placeholder: e.target.checked })}
+                                        onChange={e => {
+                                            const checked = e.target.checked;
+                                            if (checked) {
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    is_placeholder: true,
+                                                    nombre: '',
+                                                    apellido: '',
+                                                    username: '',
+                                                    email: '',
+                                                    avatar_url: '',
+                                                    divisions: [],
+                                                    valoracion: '',
+                                                    last_promotion_date: '',
+                                                    activity_status: 'Activo'
+                                                }));
+                                            } else {
+                                                setFormData(prev => ({ ...prev, is_placeholder: false }));
+                                            }
+                                        }}
                                         style={{ width: '18px', height: '18px', accentColor: '#eab308', cursor: 'pointer' }}
                                     />
                                     <span style={{ fontSize: '0.85rem', fontWeight: 800, color: formData.is_placeholder ? '#fef08a' : '#cbd5e1' }}>
-                                        📌 Marcar como Casilla Reservada / Plaza Vacante (Permite dejar nombre y usuario en blanco)
+                                        📌 Marcar como Casilla Reservada / Plaza Vacante (Libera esta placa y limpia los datos personales)
                                     </span>
                                 </label>
                             )}
@@ -625,35 +647,46 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
                             </div>
                         </div>
 
-                        {/* Asistente de cambio de rango en Modo Reserva */}
-                        {!isModoLibre && rankChanged && (
+                        {/* Asistente de placas vacantes / cambio de rango en Modo Reserva */}
+                        {!isModoLibre && !formData.is_placeholder && (rankChanged || vacantBadgesForRank.length > 0) && (
                             <div style={{
-                                background: 'rgba(234, 179, 8, 0.10)',
-                                border: '1px solid rgba(234, 179, 8, 0.4)',
+                                background: rankChanged ? 'rgba(234, 179, 8, 0.10)' : 'rgba(56, 189, 248, 0.08)',
+                                border: rankChanged ? '1px solid rgba(234, 179, 8, 0.4)' : '1px solid rgba(56, 189, 248, 0.3)',
                                 borderRadius: '10px',
                                 padding: '0.85rem 1rem',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: '8px'
                             }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 800, color: '#fef08a' }}>
-                                    <span>🔄</span>
-                                    <span>Cambio de Rango Detectado: {initialRank} ➔ {formData.rank_name}</span>
-                                </div>
-                                <p style={{ margin: 0, fontSize: '0.75rem', color: '#cbd5e1', lineHeight: 1.45 }}>
-                                    En <strong>Modo Reserva de Placas</strong>, la placa anterior <strong>#{initialPlaca}</strong> quedará registrada automáticamente como plaza vacante <em>[Reserva]</em> en <strong>{initialRank}</strong>.<br />
-                                    {vacantBadgesForRank.length > 0
-                                        ? `Selecciona una placa vacante para ${formData.rank_name} o escribe un número de placa arriba:`
-                                        : `Escribe en el campo superior "Nº Placa" el número correspondiente a su nuevo rango.`}
-                                </p>
+                                {rankChanged ? (
+                                    <>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 800, color: '#fef08a' }}>
+                                            <span>🔄</span>
+                                            <span>Cambio de Rango Detectado: {initialRank} ➔ {formData.rank_name}</span>
+                                        </div>
+                                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                                            En <strong>Modo Reserva de Placas</strong>, la placa anterior <strong>#{initialPlaca}</strong> quedará registrada automáticamente como plaza vacante <em>[Reserva]</em> en <strong>{initialRank}</strong>.<br />
+                                            {vacantBadgesForRank.length > 0
+                                                ? `Selecciona una placa vacante para ${formData.rank_name} o escribe un número de placa arriba:`
+                                                : `Escribe en el campo superior "Nº Placa" el número correspondiente a su nuevo rango.`}
+                                        </p>
+                                    </>
+                                ) : (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800, color: '#7dd3fc' }}>
+                                        <span>📌</span>
+                                        <span>Placas libres / reservadas disponibles en {formData.rank_name} (clic para asignar):</span>
+                                    </div>
+                                )}
 
                                 {vacantBadgesForRank.length > 0 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '3px' }}>
-                                        <span style={{ fontSize: '0.70rem', color: '#94a3b8', fontWeight: 700 }}>
-                                            Placas vacantes disponibles en {formData.rank_name}:
-                                        </span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
+                                        {rankChanged && (
+                                            <span style={{ fontSize: '0.70rem', color: '#94a3b8', fontWeight: 700 }}>
+                                                Placas vacantes disponibles en {formData.rank_name}:
+                                            </span>
+                                        )}
                                         {vacantBadgesForRank.map(badge => {
-                                            const isSelected = (formData.no_placa || '').trim() === badge;
+                                            const isSelected = badgesMatch(formData.no_placa, badge);
                                             return (
                                                 <button
                                                     key={badge}

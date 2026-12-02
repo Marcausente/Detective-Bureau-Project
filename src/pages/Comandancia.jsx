@@ -225,13 +225,6 @@ export default function Comandancia() {
             )
             .on(
                 'postgres_changes',
-                { event: '*', schema: 'public', table: 'plantilla_agents' },
-                () => {
-                    fetchPlantillaAgents().then(setPlantillaAgents).catch(() => {});
-                }
-            )
-            .on(
-                'postgres_changes',
                 { event: '*', schema: 'public', table: 'ia_sanctions' },
                 () => {
                     fetchActiveIASanctionsMap().then(setIaSanctionsMap).catch(() => {});
