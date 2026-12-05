@@ -2,6 +2,40 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import {
+    FlaskConical,
+    Users,
+    User,
+    MapPin,
+    Map as MapIcon,
+    Car,
+    Package,
+    Search,
+    Plus,
+    Trash2,
+    Edit3,
+    Camera,
+    ExternalLink,
+    ShieldAlert,
+    DollarSign,
+    Sprout,
+    Mic,
+    Zap,
+    Check,
+    X,
+    Layers,
+    FileText,
+    Lock,
+    Undo2,
+    Save,
+    Tag,
+    Phone,
+    CreditCard,
+    Calendar,
+    Activity,
+    Image as ImageIcon,
+    Crosshair
+} from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import GTAVMap from '../assets/GTAV-HD-MAP-satellite.jpg';
 import { uploadImageToStorage, getProfileImage } from '../utils/imageStorage';
@@ -28,30 +62,60 @@ const DRUG_CATEGORIES = [
     'Otra'
 ];
 
+// Apple System Colors palette
+const APPLE_GLASS = {
+    surface: 'rgba(28, 28, 32, 0.72)',
+    surfaceElevated: 'rgba(38, 38, 44, 0.78)',
+    surfaceSubtle: 'rgba(255, 255, 255, 0.04)',
+    border: 'rgba(255, 255, 255, 0.1)',
+    borderStrong: 'rgba(255, 255, 255, 0.16)',
+    shadow: '0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07)',
+    blur: 'blur(28px) saturate(180%)',
+    blue: '#0A84FF',
+    green: '#30D158',
+    amber: '#FF9F0A',
+    red: '#FF453A',
+    purple: '#BF5AF2',
+    cyan: '#64D2FF',
+    muted: '#8E8E93',
+    secondary: '#AEAEB2'
+};
+
 const DANGER_COLORS = {
-    Bajo: { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.4)', text: '#34d399' },
-    Medio: { bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.4)', text: '#fbbf24' },
-    Alto: { bg: 'rgba(249, 115, 22, 0.18)', border: 'rgba(249, 115, 22, 0.45)', text: '#fb923c' },
-    Extremo: { bg: 'rgba(239, 68, 68, 0.2)', border: 'rgba(239, 68, 68, 0.5)', text: '#f87171' },
-    Crítico: { bg: 'rgba(239, 68, 68, 0.2)', border: 'rgba(239, 68, 68, 0.5)', text: '#f87171' }
+    Bajo: { bg: 'rgba(48, 209, 88, 0.14)', border: 'rgba(48, 209, 88, 0.35)', text: '#30D158' },
+    Medio: { bg: 'rgba(255, 159, 10, 0.14)', border: 'rgba(255, 159, 10, 0.35)', text: '#FF9F0A' },
+    Alto: { bg: 'rgba(255, 105, 97, 0.16)', border: 'rgba(255, 105, 97, 0.4)', text: '#FF6961' },
+    Extremo: { bg: 'rgba(255, 69, 58, 0.18)', border: 'rgba(255, 69, 58, 0.45)', text: '#FF453A' },
+    Crítico: { bg: 'rgba(255, 69, 58, 0.18)', border: 'rgba(255, 69, 58, 0.45)', text: '#FF453A' }
 };
 
 const STATUS_COLORS = {
-    Activo: { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.4)', text: '#34d399' },
-    'En Búsqueda': { bg: 'rgba(239, 68, 68, 0.18)', border: 'rgba(239, 68, 68, 0.45)', text: '#f87171' },
-    Detenido: { bg: 'rgba(59, 130, 246, 0.18)', border: 'rgba(59, 130, 246, 0.45)', text: '#60a5fa' },
-    Inactivo: { bg: 'rgba(148, 163, 184, 0.16)', border: 'rgba(148, 163, 184, 0.4)', text: '#cbd5e1' },
-    Fallecido: { bg: 'rgba(100, 116, 139, 0.22)', border: 'rgba(100, 116, 139, 0.45)', text: '#94a3b8' },
-    Activa: { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.4)', text: '#34d399' },
-    'En Investigación': { bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.4)', text: '#fbbf24' },
-    Erradicada: { bg: 'rgba(100, 116, 139, 0.2)', border: 'rgba(100, 116, 139, 0.4)', text: '#94a3b8' }
+    Activo: { bg: 'rgba(48, 209, 88, 0.14)', border: 'rgba(48, 209, 88, 0.35)', text: '#30D158' },
+    'En Búsqueda': { bg: 'rgba(255, 69, 58, 0.16)', border: 'rgba(255, 69, 58, 0.4)', text: '#FF453A' },
+    Detenido: { bg: 'rgba(10, 132, 255, 0.16)', border: 'rgba(10, 132, 255, 0.4)', text: '#64D2FF' },
+    Inactivo: { bg: 'rgba(142, 142, 147, 0.16)', border: 'rgba(142, 142, 147, 0.35)', text: '#AEAEB2' },
+    Fallecido: { bg: 'rgba(99, 99, 102, 0.2)', border: 'rgba(99, 99, 102, 0.4)', text: '#8E8E93' },
+    Activa: { bg: 'rgba(48, 209, 88, 0.14)', border: 'rgba(48, 209, 88, 0.35)', text: '#30D158' },
+    'En Investigación': { bg: 'rgba(255, 159, 10, 0.14)', border: 'rgba(255, 159, 10, 0.35)', text: '#FF9F0A' },
+    Erradicada: { bg: 'rgba(99, 99, 102, 0.2)', border: 'rgba(99, 99, 102, 0.4)', text: '#8E8E93' }
 };
 
 const ZONE_COLOR_PRESETS = [
-    '#10b981', '#06b6d4', '#a855f7', '#ec4899', '#ef4444', '#f97316', '#eab308', '#3b82f6'
+    { name: 'Esmeralda', hex: '#30D158' },
+    { name: 'Cian', hex: '#64D2FF' },
+    { name: 'Azul', hex: '#0A84FF' },
+    { name: 'Púrpura', hex: '#BF5AF2' },
+    { name: 'Ámbar', hex: '#FF9F0A' },
+    { name: 'Carmesí', hex: '#FF453A' }
 ];
 
-const NARCOTICS_EMOJIS = ['💊', '🌿', '🧪', '💉', '📦', '⚗️', '🕶️', '💰', '⚠️', '💀', '🔥', '📍'];
+// Clean inline SVGs for Leaflet HTML popups (no emojis)
+const POPUP_SVG = {
+    pill: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"/><path d="M7.5 14h9"/></svg>',
+    user: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    shield: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+};
 
 function emptyTraffickerForm() {
     return {
@@ -157,8 +221,8 @@ export default function Narcotics() {
     const [zoneForm, setZoneForm] = useState({
         name: '',
         description: '',
-        color: '#10b981',
-        emoji: '💊',
+        color: '#30D158',
+        emoji: '',
         gang_id: '',
         is_narcotics_zone: true,
         is_surveillance: false,
@@ -233,9 +297,6 @@ export default function Narcotics() {
     const gangById = useMemo(() => new Map(gangs.map(g => [g.id || g.gang_id, g])), [gangs]);
     const drugById = useMemo(() => new Map(drugs.map(d => [d.id, d])), [drugs]);
     const zoneById = useMemo(() => new Map(zones.map(z => [z.id, z])), [zones]);
-    const incidentById = useMemo(() => new Map(incidents.map(i => [i.id || i.record_id, i])), [incidents]);
-    const interrogationById = useMemo(() => new Map(interrogations.map(it => [it.id, it])), [interrogations]);
-    const traffickerById = useMemo(() => new Map(traffickers.map(t => [t.id, t])), [traffickers]);
 
     // Narcotics zones (either flagged is_narcotics_zone OR has linked drugs/traffickers)
     const narcoticsZones = useMemo(() => {
@@ -325,34 +386,34 @@ export default function Narcotics() {
 
         filteredZonesForMap.forEach(zone => {
             if (!zone.coordinates || zone.coordinates.length < 3) return;
-            const color = zone.color || '#10b981';
+            const color = zone.color || APPLE_GLASS.green;
 
             const poly = L.polygon(zone.coordinates, {
                 color,
                 weight: 2.5,
                 dashArray: zone.is_surveillance ? '6, 8' : null,
                 fillColor: color,
-                fillOpacity: 0.30,
+                fillOpacity: 0.28,
                 className: 'tactical-zone-polygon'
             });
 
             const zDrugs = Array.isArray(zone.narcotics_drugs) ? zone.narcotics_drugs : [];
             const zTraffickers = Array.isArray(zone.narcotics_traffickers) ? zone.narcotics_traffickers : [];
 
-            const drugBadges = zDrugs.map(d => `<span class="tactical-badge" style="background:rgba(16,185,129,0.22);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7;">💊 ${d.name}</span>`).join('');
-            const traffBadges = zTraffickers.map(t => `<span class="tactical-badge" style="background:rgba(168,85,247,0.22);border:1px solid rgba(168,85,247,0.5);color:#d8b4fe;">🕶️ ${t.alias ? `${t.full_name} "${t.alias}"` : t.full_name}</span>`).join('');
+            const drugBadges = zDrugs.map(d => `<span class="tactical-badge" style="gap:4px;background:rgba(48,209,88,0.18);border:1px solid rgba(48,209,88,0.45);color:#30D158;">${POPUP_SVG.pill}${d.name}</span>`).join('');
+            const traffBadges = zTraffickers.map(t => `<span class="tactical-badge" style="gap:4px;background:rgba(191,90,242,0.18);border:1px solid rgba(191,90,242,0.45);color:#d8b4fe;">${POPUP_SVG.user}${t.alias ? `${t.full_name} "${t.alias}"` : t.full_name}</span>`).join('');
 
             const popupEl = document.createElement('div');
             popupEl.className = 'tactical-popup-container';
             popupEl.innerHTML = `
                 <div class="tactical-popup-header" style="border-left: 4px solid ${color};">
                     <div style="display:flex;align-items:center;gap:8px;">
-                        ${zone.emoji ? `<span class="tactical-emoji-icon">${zone.emoji}</span>` : ''}
+                        <span style="color:${color};display:inline-flex;">${POPUP_SVG.pin}</span>
                         <h4 class="tactical-popup-title">${zone.name || 'Zona de Narcóticos'}</h4>
                     </div>
                     <div class="tactical-badge-group">
-                        <span class="tactical-badge" style="background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5);color:#34d399;">💊 ZONA NARCÓTICOS</span>
-                        ${zone.gang_name ? `<span class="tactical-badge gang-name">🏴 ${zone.gang_name}</span>` : ''}
+                        <span class="tactical-badge" style="gap:4px;background:rgba(48,209,88,0.16);border:1px solid rgba(48,209,88,0.4);color:#30D158;">${POPUP_SVG.pill}ZONA NARCÓTICOS</span>
+                        ${zone.gang_name ? `<span class="tactical-badge gang-name" style="gap:4px;">${POPUP_SVG.shield}${zone.gang_name}</span>` : ''}
                         ${drugBadges}
                         ${traffBadges}
                     </div>
@@ -365,7 +426,7 @@ export default function Narcotics() {
 
             const linkBtn = document.createElement('button');
             linkBtn.className = 'tactical-popup-btn edit';
-            linkBtn.innerHTML = isGU ? '✏️ Editar / Ligar Drogas y Narcos' : '🔗 Ligar Drogas y Narcos';
+            linkBtn.textContent = isGU ? 'Editar y Vincular' : 'Vincular Drogas / Narcos';
             linkBtn.onclick = (e) => {
                 e.stopPropagation();
                 poly.closePopup();
@@ -376,7 +437,7 @@ export default function Narcotics() {
             if (isGU) {
                 const delBtn = document.createElement('button');
                 delBtn.className = 'tactical-popup-btn delete';
-                delBtn.innerHTML = '🗑️ Eliminar';
+                delBtn.textContent = 'Eliminar';
                 delBtn.onclick = (e) => {
                     e.stopPropagation();
                     poly.closePopup();
@@ -391,20 +452,19 @@ export default function Narcotics() {
             poly.addTo(zoneLayerRef.current);
             polygonsRef.current[zone.id] = poly;
 
-            if (zone.emoji) {
-                const center = poly.getBounds().getCenter();
-                const emojiIcon = L.divIcon({
-                    className: 'tactical-map-center-emoji',
-                    html: `<span class="tactical-map-emoji-inner">${zone.emoji}</span>`,
-                    iconSize: [0, 0]
-                });
-                const marker = L.marker(center, { icon: emojiIcon });
-                marker.on('click', () => {
-                    poly.openPopup();
-                    setSelectedZoneId(zone.id);
-                });
-                marker.addTo(zoneLayerRef.current);
-            }
+            // Clean Apple frosted vector pin at polygon centroid
+            const center = poly.getBounds().getCenter();
+            const pinIcon = L.divIcon({
+                className: 'tactical-map-center-emoji',
+                html: `<div style="width:28px;height:28px;border-radius:50%;background:rgba(28,28,32,0.88);border:2px solid ${color};display:flex;align-items:center;justify-content:center;color:${color};box-shadow:0 4px 12px rgba(0,0,0,0.5);transform:translate(-14px,-14px);">${POPUP_SVG.pin}</div>`,
+                iconSize: [0, 0]
+            });
+            const marker = L.marker(center, { icon: pinIcon });
+            marker.on('click', () => {
+                poly.openPopup();
+                setSelectedZoneId(zone.id);
+            });
+            marker.addTo(zoneLayerRef.current);
         });
     }, [activeTab, filteredZonesForMap, isGU]);
 
@@ -417,18 +477,18 @@ export default function Narcotics() {
         drawingPoints.forEach((pt, idx) => {
             L.circleMarker(pt, {
                 radius: 5,
-                color: '#10b981',
-                fillColor: '#34d399',
+                color: APPLE_GLASS.green,
+                fillColor: '#ffffff',
                 fillOpacity: 1,
                 weight: 2
-            }).bindTooltip(`Punto #${idx + 1}`).addTo(drawLayerRef.current);
+            }).bindTooltip(`Vértice ${idx + 1}`).addTo(drawLayerRef.current);
         });
 
         if (drawingPoints.length >= 2) {
-            L.polyline(drawingPoints, { color: '#34d399', weight: 3, dashArray: '6, 6' }).addTo(drawLayerRef.current);
+            L.polyline(drawingPoints, { color: APPLE_GLASS.green, weight: 2.5, dashArray: '6, 6' }).addTo(drawLayerRef.current);
         }
         if (drawingPoints.length >= 3) {
-            L.polygon(drawingPoints, { color: '#34d399', fillColor: '#10b981', fillOpacity: 0.25, weight: 2 }).addTo(drawLayerRef.current);
+            L.polygon(drawingPoints, { color: APPLE_GLASS.green, fillColor: APPLE_GLASS.green, fillOpacity: 0.22, weight: 2 }).addTo(drawLayerRef.current);
         }
     }, [activeTab, drawingPoints]);
 
@@ -526,7 +586,7 @@ export default function Narcotics() {
         }
     };
 
-    const handleAddVehicle = async () => {
+    const handleAddVehicle = () => {
         if (!newVehicle.model.trim() && !newVehicle.plate.trim()) return;
         const vehItem = {
             id: crypto.randomUUID(),
@@ -703,8 +763,8 @@ export default function Narcotics() {
         setZoneForm({
             name: '',
             description: '',
-            color: '#10b981',
-            emoji: '💊',
+            color: '#30D158',
+            emoji: '',
             gang_id: '',
             is_narcotics_zone: true,
             is_surveillance: false,
@@ -719,8 +779,8 @@ export default function Narcotics() {
         setZoneForm({
             name: zone.name || '',
             description: zone.description || '',
-            color: zone.color || '#10b981',
-            emoji: zone.emoji || '💊',
+            color: zone.color || '#30D158',
+            emoji: zone.emoji || '',
             gang_id: zone.gang_id || '',
             is_narcotics_zone: true,
             is_surveillance: !!zone.is_surveillance,
@@ -747,7 +807,7 @@ export default function Narcotics() {
                         p_incident_id: null,
                         p_color: zoneForm.color,
                         p_is_gang_zone: false,
-                        p_emoji: zoneForm.emoji,
+                        p_emoji: zoneForm.emoji || null,
                         p_is_surveillance: zoneForm.is_surveillance,
                         p_is_narcotics_zone: true
                     });
@@ -759,7 +819,7 @@ export default function Narcotics() {
                                 description: zoneForm.description,
                                 gang_id: zoneForm.gang_id || null,
                                 color: zoneForm.color,
-                                emoji: zoneForm.emoji,
+                                emoji: zoneForm.emoji || null,
                                 is_surveillance: zoneForm.is_surveillance,
                                 is_narcotics_zone: true
                             })
@@ -778,7 +838,7 @@ export default function Narcotics() {
                     p_incident_id: null,
                     p_color: zoneForm.color,
                     p_is_gang_zone: false,
-                    p_emoji: zoneForm.emoji,
+                    p_emoji: zoneForm.emoji || null,
                     p_is_surveillance: zoneForm.is_surveillance,
                     p_is_narcotics_zone: true
                 });
@@ -794,7 +854,7 @@ export default function Narcotics() {
                             type: 'polygon',
                             gang_id: zoneForm.gang_id || null,
                             color: zoneForm.color,
-                            emoji: zoneForm.emoji,
+                            emoji: zoneForm.emoji || null,
                             is_surveillance: zoneForm.is_surveillance,
                             is_narcotics_zone: true,
                             created_by: currentUser?.id || null
@@ -844,7 +904,6 @@ export default function Narcotics() {
         }
     };
 
-    // Total seizures count across all traffickers
     const totalSeizuresCount = useMemo(
         () => traffickers.reduce((acc, t) => acc + (t.seized_drugs?.length || 0), 0),
         [traffickers]
@@ -875,143 +934,201 @@ export default function Narcotics() {
     }, [interrogations, interrogationSearchQuery]);
 
     return (
-        <div style={{ padding: '1.25rem 1.75rem', maxWidth: '1600px', margin: '0 auto', color: '#f8fafc' }}>
-            {/* TOP HERO HEADER */}
-            <div style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(168, 85, 247, 0.12) 50%, rgba(15, 23, 42, 0.92) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.35)',
-                borderRadius: '20px',
-                padding: '1.35rem 1.75rem',
+        <div className="mac-dashboard-container narcotics-page" style={{ maxWidth: '1440px', padding: '1.75rem 2rem', color: '#F5F5F7' }}>
+            {/* APPLE FROSTED COMMAND HEADER */}
+            <div className="narcotics-command-header" style={{
+                background: APPLE_GLASS.surface,
+                backdropFilter: APPLE_GLASS.blur,
+                WebkitBackdropFilter: APPLE_GLASS.blur,
+                border: `1px solid ${APPLE_GLASS.border}`,
+                borderRadius: '22px',
+                padding: '1.4rem 1.75rem',
                 marginBottom: '1.25rem',
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '1rem',
-                boxShadow: '0 18px 40px rgba(0,0,0,0.4)'
+                gap: '1.25rem',
+                boxShadow: APPLE_GLASS.shadow
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem' }}>
                     <div style={{
-                        width: '54px',
-                        height: '54px',
+                        width: '50px',
+                        height: '50px',
                         borderRadius: '14px',
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        background: 'linear-gradient(145deg, rgba(48, 209, 88, 0.24), rgba(10, 132, 255, 0.18))',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 20px rgba(0,0,0,0.35)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '1.75rem'
+                        color: APPLE_GLASS.green,
+                        flexShrink: 0
                     }}>
-                        🧪
+                        <FlaskConical size={24} strokeWidth={1.9} />
                     </div>
                     <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 800,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.08em',
-                                color: '#6ee7b7',
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                border: '1px solid rgba(16, 185, 129, 0.35)'
-                            }}>
-                                Detective Bureau • División Narcóticos
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="mac-status-dot" style={{ backgroundColor: APPLE_GLASS.green, boxShadow: `0 0 8px ${APPLE_GLASS.green}` }} />
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: APPLE_GLASS.secondary }}>
+                                Detective Bureau • Narcóticos
                             </span>
                             {isGU && (
                                 <span style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
                                     fontSize: '0.68rem',
-                                    fontWeight: 800,
-                                    color: '#fcd34d',
-                                    background: 'rgba(245, 158, 11, 0.18)',
+                                    fontWeight: 600,
+                                    color: APPLE_GLASS.amber,
+                                    background: 'rgba(255, 159, 10, 0.14)',
+                                    border: '1px solid rgba(255, 159, 10, 0.32)',
                                     padding: '2px 8px',
-                                    borderRadius: '6px',
-                                    border: '1px solid rgba(245, 158, 11, 0.35)'
+                                    borderRadius: '9999px'
                                 }}>
-                                    🏴 Gang Unit Autorizado (Zonas de Narcóticos)
+                                    <ShieldAlert size={11} strokeWidth={2.2} />
+                                    Gang Unit • Zonas habilitado
                                 </span>
                             )}
                         </div>
-                        <h1 style={{ margin: '0.3rem 0 0.15rem 0', fontSize: '1.65rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
-                            Narcóticos y Rastreo de Estupefacientes
+                        <h1 style={{ margin: '0.25rem 0 0.1rem 0', fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#FFFFFF' }}>
+                            Inteligencia de Narcóticos
                         </h1>
-                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#94a3b8' }}>
-                            Expedientes de narcotraficantes, decomisos, mapa de distribución, interrogatorios y catálogo de sustancias.
+                        <p style={{ margin: 0, fontSize: '0.84rem', color: APPLE_GLASS.muted }}>
+                            Perfiles de narcotraficantes, sustancias rastreadas, decomisos, mapa de distribución e interrogatorios.
                         </p>
                     </div>
                 </div>
 
-                {/* KPI Strip */}
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                {/* Apple Segmented KPI Summary Strip */}
+                <div className="narcotics-kpis" style={{
+                    display: 'flex',
+                    alignItems: 'stretch',
+                    background: 'rgba(0, 0, 0, 0.32)',
+                    border: `1px solid ${APPLE_GLASS.border}`,
+                    borderRadius: '14px',
+                    overflow: 'hidden'
+                }}>
                     {[
-                        { label: 'Narcotraficantes', value: traffickers.length, color: '#a855f7', icon: '🕶️' },
-                        { label: 'Drogas Rastreadas', value: drugs.length, color: '#10b981', icon: '🧪' },
-                        { label: 'Zonas Narcóticos', value: narcoticsZones.length, color: '#38bdf8', icon: '🗺️' },
-                        { label: 'Decomisos', value: totalSeizuresCount, color: '#f59e0b', icon: '📦' }
-                    ].map(kpi => (
-                        <div key={kpi.label} style={{
-                            background: 'rgba(15, 23, 42, 0.75)',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                            borderRadius: '12px',
-                            padding: '0.55rem 0.95rem',
-                            minWidth: '120px'
-                        }}>
-                            <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span>{kpi.icon}</span> {kpi.label}
+                        { label: 'Objetivos', value: traffickers.length, icon: Users, color: APPLE_GLASS.purple },
+                        { label: 'Sustancias', value: drugs.length, icon: FlaskConical, color: APPLE_GLASS.green },
+                        { label: 'Zonas', value: narcoticsZones.length, icon: MapPin, color: APPLE_GLASS.cyan },
+                        { label: 'Decomisos', value: totalSeizuresCount, icon: Package, color: APPLE_GLASS.amber }
+                    ].map((stat, idx) => {
+                        const Icon = stat.icon;
+                        return (
+                            <div
+                                key={stat.label}
+                                style={{
+                                    padding: '0.6rem 1.05rem',
+                                    minWidth: '96px',
+                                    borderLeft: idx > 0 ? `1px solid ${APPLE_GLASS.border}` : 'none',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'center'
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.68rem', fontWeight: 600, color: APPLE_GLASS.muted }}>
+                                    <Icon size={12} color={stat.color} strokeWidth={2.2} />
+                                    <span>{stat.label}</span>
+                                </div>
+                                <div style={{ fontSize: '1.22rem', fontWeight: 700, color: '#FFFFFF', fontVariantNumeric: 'tabular-nums', marginTop: '2px' }}>
+                                    {stat.value}
+                                </div>
                             </div>
-                            <div style={{ fontSize: '1.25rem', fontWeight: 900, color: kpi.color, marginTop: '2px' }}>
-                                {kpi.value}
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
 
-            {/* SUB-NAVIGATION TABS */}
-            <div style={{
-                display: 'flex',
-                gap: '0.6rem',
-                marginBottom: '1.25rem',
-                background: 'rgba(15, 23, 42, 0.7)',
-                padding: '0.4rem',
-                borderRadius: '14px',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                width: 'fit-content',
-                flexWrap: 'wrap'
-            }}>
-                {[
-                    { id: 'traffickers', label: `🕶️ Perfiles de Narcotraficantes (${traffickers.length})`, accent: 'rgba(168, 85, 247, 0.25)', border: '#a855f7', color: '#e9d5ff' },
-                    { id: 'drugs', label: `🧪 Rastreo de Drogas (${drugs.length})`, accent: 'rgba(16, 185, 129, 0.25)', border: '#10b981', color: '#a7f3d0' },
-                    { id: 'zones', label: `🗺️ Zonas de Narcóticos (${narcoticsZones.length})`, accent: 'rgba(56, 189, 248, 0.25)', border: '#38bdf8', color: '#bae6fd' }
-                ].map(tab => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id)}
-                            style={{
-                                background: isActive ? tab.accent : 'transparent',
-                                border: isActive ? `1px solid ${tab.border}` : '1px solid transparent',
-                                color: isActive ? tab.color : '#94a3b8',
-                                padding: '0.55rem 1.15rem',
-                                borderRadius: '10px',
-                                fontWeight: 800,
-                                fontSize: '0.84rem',
-                                cursor: 'pointer',
-                                transition: 'all 0.15s ease'
-                            }}
-                        >
-                            {tab.label}
-                        </button>
-                    );
-                })}
+            {/* APPLE SEGMENTED CONTROL TABS */}
+            <div className="narcotics-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.25rem' }}>
+                <div className="mac-doc-tabs">
+                    {[
+                        { id: 'traffickers', label: 'Narcotraficantes', count: traffickers.length, icon: Users },
+                        { id: 'drugs', label: 'Rastreo de Drogas', count: drugs.length, icon: FlaskConical },
+                        { id: 'zones', label: 'Zonas de Narcóticos', count: narcoticsZones.length, icon: MapIcon }
+                    ].map(tab => {
+                        const Icon = tab.icon;
+                        const active = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`mac-doc-tab ${active ? 'active' : ''}`}
+                            >
+                                <Icon size={15} strokeWidth={2} />
+                                <span>{tab.label}</span>
+                                <span style={{
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    padding: '1px 7px',
+                                    borderRadius: '9999px',
+                                    background: active ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.08)',
+                                    color: active ? '#FFFFFF' : APPLE_GLASS.muted,
+                                    fontVariantNumeric: 'tabular-nums'
+                                }}>
+                                    {tab.count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {activeTab === 'traffickers' && (
+                    <button
+                        type="button"
+                        onClick={openCreateTrafficker}
+                        className="mac-btn mac-btn-primary"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: APPLE_GLASS.blue,
+                            border: '1px solid rgba(255,255,255,0.18)',
+                            color: '#FFFFFF',
+                            borderRadius: '11px',
+                            padding: '0.55rem 1.05rem',
+                            fontWeight: 600,
+                            fontSize: '0.84rem',
+                            boxShadow: '0 6px 18px rgba(10, 132, 255, 0.35)'
+                        }}
+                    >
+                        <Plus size={16} strokeWidth={2.3} />
+                        <span>Nuevo Narcotraficante</span>
+                    </button>
+                )}
+
+                {activeTab === 'drugs' && (
+                    <button
+                        type="button"
+                        onClick={openCreateDrug}
+                        className="mac-btn mac-btn-primary"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: '#248A3D',
+                            border: '1px solid rgba(255,255,255,0.18)',
+                            color: '#FFFFFF',
+                            borderRadius: '11px',
+                            padding: '0.55rem 1.05rem',
+                            fontWeight: 600,
+                            fontSize: '0.84rem',
+                            boxShadow: '0 6px 18px rgba(48, 209, 88, 0.28)'
+                        }}
+                    >
+                        <Plus size={16} strokeWidth={2.3} />
+                        <span>Registrar Sustancia</span>
+                    </button>
+                )}
             </div>
 
             {loading ? (
-                <div style={{ padding: '4rem', textAlign: 'center', color: '#94a3b8' }}>
-                    Cargando inteligencia de Narcóticos...
+                <div className="mac-doc-empty">
+                    <span className="mac-status-dot" style={{ animation: 'pulse 1s infinite', backgroundColor: APPLE_GLASS.blue, width: '10px', height: '10px', display: 'inline-block', borderRadius: '50%', marginBottom: '0.5rem' }} />
+                    <div style={{ color: APPLE_GLASS.secondary, fontSize: '0.9rem' }}>Cargando inteligencia de Narcóticos...</div>
                 </div>
             ) : (
                 <>
@@ -1020,70 +1137,68 @@ export default function Narcotics() {
                        ============================================================ */}
                     {activeTab === 'traffickers' && (
                         <div>
-                            {/* Filter & Action Toolbar */}
+                            {/* Frosted Search & Filter Bar */}
                             <div style={{
                                 display: 'flex',
                                 flexWrap: 'wrap',
-                                gap: '0.75rem',
+                                gap: '0.65rem',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
                                 marginBottom: '1.25rem',
-                                background: 'rgba(15, 23, 42, 0.65)',
-                                padding: '0.85rem 1rem',
-                                borderRadius: '14px',
-                                border: '1px solid rgba(255, 255, 255, 0.08)'
+                                background: APPLE_GLASS.surface,
+                                backdropFilter: APPLE_GLASS.blur,
+                                WebkitBackdropFilter: APPLE_GLASS.blur,
+                                padding: '0.75rem 1rem',
+                                borderRadius: '16px',
+                                border: `1px solid ${APPLE_GLASS.border}`
                             }}>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', flex: 1, alignItems: 'center' }}>
+                                <div className="mac-input-with-icon" style={{ flex: '1 1 260px', minWidth: '220px' }}>
+                                    <span className="mac-input-icon">
+                                        <Search size={15} />
+                                    </span>
                                     <input
                                         type="text"
-                                        className="mac-input"
-                                        placeholder="🔍 Buscar nombre, alias, matrícula, droga, banda..."
+                                        className="mac-form-input has-icon"
+                                        placeholder="Buscar por nombre, alias, matrícula, droga o banda..."
                                         value={searchTraffickers}
                                         onChange={e => setSearchTraffickers(e.target.value)}
-                                        style={{ minWidth: '240px', flex: '1 1 260px' }}
+                                        style={{ padding: '0.5rem 0.85rem 0.5rem 2.4rem', fontSize: '0.83rem' }}
                                     />
-                                    <select className="mac-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-                                        <option value="all">Estado: Todos</option>
-                                        <option value="Activo">Activo</option>
-                                        <option value="En Búsqueda">En Búsqueda</option>
-                                        <option value="Detenido">Detenido</option>
-                                        <option value="Inactivo">Inactivo</option>
-                                        <option value="Fallecido">Fallecido</option>
-                                    </select>
-                                    <select className="mac-select" value={filterGangId} onChange={e => setFilterGangId(e.target.value)}>
-                                        <option value="all">Grupo Criminal: Todos</option>
-                                        {gangs.map(g => (
-                                            <option key={g.id || g.gang_id} value={g.id || g.gang_id}>{g.name}</option>
-                                        ))}
-                                    </select>
-                                    <select className="mac-select" value={filterZoneId} onChange={e => setFilterZoneId(e.target.value)}>
-                                        <option value="all">Zona de Venta: Todas</option>
-                                        {narcoticsZones.map(z => (
-                                            <option key={z.id} value={z.id}>{z.emoji || '📍'} {z.name}</option>
-                                        ))}
-                                    </select>
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className="mac-btn mac-btn-primary"
-                                    onClick={openCreateTrafficker}
-                                    style={{ background: 'linear-gradient(135deg, #9333ea, #7e22ce)', border: 'none', padding: '0.55rem 1.1rem', fontWeight: 800 }}
-                                >
-                                    ➕ Nuevo Narcotraficante
-                                </button>
+                                <select className="mac-form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ padding: '0.48rem 2.2rem 0.48rem 0.8rem', fontSize: '0.82rem' }}>
+                                    <option value="all">Estado: Todos</option>
+                                    <option value="Activo">Activo</option>
+                                    <option value="En Búsqueda">En Búsqueda</option>
+                                    <option value="Detenido">Detenido</option>
+                                    <option value="Inactivo">Inactivo</option>
+                                    <option value="Fallecido">Fallecido</option>
+                                </select>
+
+                                <select className="mac-form-select" value={filterGangId} onChange={e => setFilterGangId(e.target.value)} style={{ padding: '0.48rem 2.2rem 0.48rem 0.8rem', fontSize: '0.82rem' }}>
+                                    <option value="all">Banda: Todas</option>
+                                    {gangs.map(g => (
+                                        <option key={g.id || g.gang_id} value={g.id || g.gang_id}>{g.name}</option>
+                                    ))}
+                                </select>
+
+                                <select className="mac-form-select" value={filterZoneId} onChange={e => setFilterZoneId(e.target.value)} style={{ padding: '0.48rem 2.2rem 0.48rem 0.8rem', fontSize: '0.82rem' }}>
+                                    <option value="all">Zona: Todas</option>
+                                    {narcoticsZones.map(z => (
+                                        <option key={z.id} value={z.id}>{z.name}</option>
+                                    ))}
+                                </select>
                             </div>
 
                             {filteredTraffickers.length === 0 ? (
                                 <div className="mac-doc-empty">
-                                    <div style={{ fontSize: '2.2rem', marginBottom: '0.5rem' }}>🕶️</div>
-                                    <div style={{ fontWeight: 700, color: '#e2e8f0' }}>No hay perfiles de narcotraficantes registrados</div>
-                                    <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '4px' }}>
-                                        Crea un expediente para vincular vehículos, droga requisada, bandas, zonas, incidentes e interrogatorios.
+                                    <Users size={36} strokeWidth={1.5} style={{ opacity: 0.4, marginBottom: '0.6rem' }} />
+                                    <div style={{ fontWeight: 600, color: '#FFFFFF', fontSize: '0.95rem' }}>No hay perfiles de narcotraficantes registrados</div>
+                                    <div style={{ fontSize: '0.82rem', color: APPLE_GLASS.muted, marginTop: '4px' }}>
+                                        Crea un expediente para asociar foto, vehículos, droga requisada, bandas, incidentes, zonas e interrogatorios.
                                     </div>
                                 </div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(370px, 1fr))', gap: '1.15rem' }}>
+                                <div className="narcotics-trafficker-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(365px, 1fr))', gap: '1.1rem' }}>
                                     {filteredTraffickers.map(t => {
                                         const st = STATUS_COLORS[t.status] || STATUS_COLORS.Activo;
                                         const th = DANGER_COLORS[t.threat_level] || DANGER_COLORS.Medio;
@@ -1096,84 +1211,90 @@ export default function Narcotics() {
                                                 key={t.id}
                                                 onClick={() => openEditTrafficker(t)}
                                                 style={{
-                                                    background: 'rgba(15, 23, 42, 0.78)',
-                                                    border: '1px solid rgba(255, 255, 255, 0.09)',
-                                                    borderTop: `3px solid ${th.text}`,
-                                                    borderRadius: '16px',
+                                                    background: APPLE_GLASS.surface,
+                                                    backdropFilter: APPLE_GLASS.blur,
+                                                    WebkitBackdropFilter: APPLE_GLASS.blur,
+                                                    border: `1px solid ${APPLE_GLASS.border}`,
+                                                    borderRadius: '18px',
                                                     padding: '1.15rem',
                                                     cursor: 'pointer',
                                                     display: 'flex',
                                                     flexDirection: 'column',
                                                     gap: '0.85rem',
-                                                    transition: 'transform 0.18s ease, box-shadow 0.18s ease'
+                                                    boxShadow: APPLE_GLASS.shadow,
+                                                    transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease'
                                                 }}
                                                 onMouseEnter={e => {
                                                     e.currentTarget.style.transform = 'translateY(-3px)';
-                                                    e.currentTarget.style.boxShadow = '0 14px 32px rgba(0,0,0,0.45)';
+                                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.22)';
                                                 }}
                                                 onMouseLeave={e => {
                                                     e.currentTarget.style.transform = 'translateY(0)';
-                                                    e.currentTarget.style.boxShadow = 'none';
+                                                    e.currentTarget.style.borderColor = APPLE_GLASS.border;
                                                 }}
                                             >
-                                                {/* Header */}
+                                                {/* Profile Header */}
                                                 <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'center' }}>
                                                     <div style={{
-                                                        width: '62px',
-                                                        height: '62px',
-                                                        borderRadius: '14px',
-                                                        background: 'rgba(30, 41, 59, 0.9)',
-                                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                                        width: '60px',
+                                                        height: '60px',
+                                                        borderRadius: '15px',
+                                                        background: 'rgba(255, 255, 255, 0.05)',
+                                                        border: `1px solid ${APPLE_GLASS.borderStrong}`,
                                                         overflow: 'hidden',
                                                         display: 'flex',
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         flexShrink: 0,
-                                                        fontSize: '1.6rem'
+                                                        color: APPLE_GLASS.muted
                                                     }}>
                                                         {avatarUrl ? (
                                                             <img src={avatarUrl} alt={t.full_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                         ) : (
-                                                            <span>🕶️</span>
+                                                            <User size={26} strokeWidth={1.7} />
                                                         )}
                                                     </div>
+
                                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', alignItems: 'flex-start' }}>
-                                                            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'flex-start' }}>
+                                                            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: '#FFFFFF', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                                 {t.full_name}
                                                             </h3>
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteTrafficker(t); }}
                                                                 style={{
-                                                                    background: 'rgba(239, 68, 68, 0.12)',
-                                                                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                                                                    color: '#f87171',
-                                                                    borderRadius: '6px',
-                                                                    padding: '2px 6px',
-                                                                    fontSize: '0.7rem',
-                                                                    cursor: 'pointer'
+                                                                    background: 'rgba(255, 69, 58, 0.12)',
+                                                                    border: '1px solid rgba(255, 69, 58, 0.28)',
+                                                                    color: APPLE_GLASS.red,
+                                                                    borderRadius: '8px',
+                                                                    padding: '4px 6px',
+                                                                    cursor: 'pointer',
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center'
                                                                 }}
                                                                 title="Eliminar perfil"
                                                             >
-                                                                🗑️
+                                                                <Trash2 size={13} strokeWidth={2} />
                                                             </button>
                                                         </div>
+
                                                         {t.alias && (
-                                                            <div style={{ fontSize: '0.78rem', color: '#d8b4fe', fontWeight: 700, marginTop: '2px' }}>
-                                                                Alias: "{t.alias}"
+                                                            <div style={{ fontSize: '0.78rem', color: APPLE_GLASS.purple, fontWeight: 600, marginTop: '1px' }}>
+                                                                Alias: &ldquo;{t.alias}&rdquo;
                                                             </div>
                                                         )}
+
                                                         <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
-                                                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: st.bg, border: `1px solid ${st.border}`, color: st.text }}>
+                                                            <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: st.bg, border: `1px solid ${st.border}`, color: st.text }}>
                                                                 {t.status}
                                                             </span>
-                                                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: th.bg, border: `1px solid ${th.border}`, color: th.text }}>
-                                                                Amenaza: {t.threat_level}
+                                                            <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: th.bg, border: `1px solid ${th.border}`, color: th.text }}>
+                                                                Amenaza {t.threat_level}
                                                             </span>
                                                             {t.citizen_id && (
-                                                                <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: 'rgba(255,255,255,0.06)', color: '#cbd5e1' }}>
-                                                                    ID: {t.citizen_id}
+                                                                <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: 'rgba(255,255,255,0.06)', border: `1px solid ${APPLE_GLASS.border}`, color: APPLE_GLASS.secondary }}>
+                                                                    {t.citizen_id}
                                                                 </span>
                                                             )}
                                                         </div>
@@ -1185,26 +1306,28 @@ export default function Narcotics() {
                                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
                                                         {linkedGangs.map(g => (
                                                             <span key={g.id} style={{
-                                                                fontSize: '0.7rem', fontWeight: 700,
-                                                                padding: '2px 8px', borderRadius: '6px',
-                                                                background: 'rgba(255,255,255,0.06)',
-                                                                border: `1px solid ${g.color || 'rgba(255,255,255,0.2)'}`,
-                                                                color: '#f1f5f9',
-                                                                display: 'inline-flex', alignItems: 'center', gap: '4px'
+                                                                fontSize: '0.7rem', fontWeight: 600,
+                                                                padding: '2px 8px', borderRadius: '8px',
+                                                                background: 'rgba(255, 255, 255, 0.05)',
+                                                                border: `1px solid ${g.color || APPLE_GLASS.borderStrong}`,
+                                                                color: '#F5F5F7',
+                                                                display: 'inline-flex', alignItems: 'center', gap: '5px'
                                                             }}>
-                                                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: g.color || '#ef4444' }} />
+                                                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: g.color || APPLE_GLASS.red }} />
                                                                 {g.name}
                                                             </span>
                                                         ))}
                                                         {linkedZones.map(z => (
                                                             <span key={z.id} style={{
-                                                                fontSize: '0.7rem', fontWeight: 700,
-                                                                padding: '2px 8px', borderRadius: '6px',
-                                                                background: 'rgba(16, 185, 129, 0.14)',
-                                                                border: '1px solid rgba(16, 185, 129, 0.35)',
-                                                                color: '#6ee7b7'
+                                                                fontSize: '0.7rem', fontWeight: 600,
+                                                                padding: '2px 8px', borderRadius: '8px',
+                                                                background: 'rgba(48, 209, 88, 0.12)',
+                                                                border: '1px solid rgba(48, 209, 88, 0.3)',
+                                                                color: APPLE_GLASS.green,
+                                                                display: 'inline-flex', alignItems: 'center', gap: '4px'
                                                             }}>
-                                                                {z.emoji || '📍'} {z.name}
+                                                                <MapPin size={10} />
+                                                                {z.name}
                                                             </span>
                                                         ))}
                                                     </div>
@@ -1212,21 +1335,24 @@ export default function Narcotics() {
 
                                                 {/* Seized Drugs Preview */}
                                                 {(t.seized_drugs || []).length > 0 && (
-                                                    <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '8px', padding: '0.5rem 0.65rem', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                                        <div style={{ fontSize: '0.67rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', marginBottom: '4px' }}>
-                                                            📦 Última Droga Requisada
+                                                    <div style={{ background: 'rgba(0, 0, 0, 0.26)', borderRadius: '11px', padding: '0.55rem 0.7rem', border: `1px solid ${APPLE_GLASS.border}` }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.67rem', fontWeight: 700, color: APPLE_GLASS.amber, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '5px' }}>
+                                                            <Package size={11} />
+                                                            <span>Droga Requisada</span>
                                                         </div>
                                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
                                                             {t.seized_drugs.slice(0, 3).map((s, idx) => (
                                                                 <span key={s.id || idx} style={{
-                                                                    fontSize: '0.71rem', padding: '2px 7px', borderRadius: '5px',
-                                                                    background: 'rgba(245, 158, 11, 0.14)', color: '#fde68a', fontWeight: 600
+                                                                    fontSize: '0.71rem', padding: '2px 8px', borderRadius: '6px',
+                                                                    background: 'rgba(255, 159, 10, 0.14)', color: '#FFD60A', fontWeight: 600,
+                                                                    display: 'inline-flex', alignItems: 'center', gap: '4px'
                                                                 }}>
-                                                                    💊 {s.drug_name}: {s.quantity} {s.unit}
+                                                                    <FlaskConical size={10} />
+                                                                    {s.drug_name}: {s.quantity} {s.unit}
                                                                 </span>
                                                             ))}
                                                             {t.seized_drugs.length > 3 && (
-                                                                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>+{t.seized_drugs.length - 3} más</span>
+                                                                <span style={{ fontSize: '0.7rem', color: APPLE_GLASS.muted }}>+{t.seized_drugs.length - 3}</span>
                                                             )}
                                                         </div>
                                                     </div>
@@ -1238,16 +1364,27 @@ export default function Narcotics() {
                                                     gridTemplateColumns: 'repeat(4, 1fr)',
                                                     gap: '4px',
                                                     paddingTop: '0.65rem',
-                                                    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                                                    borderTop: `1px solid ${APPLE_GLASS.border}`,
                                                     fontSize: '0.72rem',
-                                                    color: '#94a3b8',
-                                                    textAlign: 'center',
+                                                    color: APPLE_GLASS.muted,
                                                     marginTop: 'auto'
                                                 }}>
-                                                    <div>🚗 <strong style={{ color: '#e2e8f0' }}>{t.vehicles?.length || 0}</strong> Veh.</div>
-                                                    <div>📦 <strong style={{ color: '#fbbf24' }}>{t.seized_drugs?.length || 0}</strong> Decom.</div>
-                                                    <div>⚡ <strong style={{ color: '#38bdf8' }}>{t.incident_ids?.length || 0}</strong> Incid.</div>
-                                                    <div>🎙️ <strong style={{ color: '#c084fc' }}>{t.interrogation_ids?.length || 0}</strong> Interr.</div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                        <Car size={12} color={APPLE_GLASS.blue} />
+                                                        <strong style={{ color: '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>{t.vehicles?.length || 0}</strong>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                        <Package size={12} color={APPLE_GLASS.amber} />
+                                                        <strong style={{ color: '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>{t.seized_drugs?.length || 0}</strong>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                        <Zap size={12} color={APPLE_GLASS.cyan} />
+                                                        <strong style={{ color: '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>{t.incident_ids?.length || 0}</strong>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                        <Mic size={12} color={APPLE_GLASS.purple} />
+                                                        <strong style={{ color: '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>{t.interrogation_ids?.length || 0}</strong>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
@@ -1265,50 +1402,46 @@ export default function Narcotics() {
                             <div style={{
                                 display: 'flex',
                                 flexWrap: 'wrap',
-                                gap: '0.75rem',
+                                gap: '0.65rem',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
                                 marginBottom: '1.25rem',
-                                background: 'rgba(15, 23, 42, 0.65)',
-                                padding: '0.85rem 1rem',
-                                borderRadius: '14px',
-                                border: '1px solid rgba(255, 255, 255, 0.08)'
+                                background: APPLE_GLASS.surface,
+                                backdropFilter: APPLE_GLASS.blur,
+                                WebkitBackdropFilter: APPLE_GLASS.blur,
+                                padding: '0.75rem 1rem',
+                                borderRadius: '16px',
+                                border: `1px solid ${APPLE_GLASS.border}`
                             }}>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', flex: 1, alignItems: 'center' }}>
+                                <div className="mac-input-with-icon" style={{ flex: '1 1 260px', minWidth: '220px' }}>
+                                    <span className="mac-input-icon">
+                                        <Search size={15} />
+                                    </span>
                                     <input
                                         type="text"
-                                        className="mac-input"
-                                        placeholder="🔍 Buscar droga, alias callejero, método de cultivo..."
+                                        className="mac-form-input has-icon"
+                                        placeholder="Buscar sustancia, alias en la calle o método de cultivo..."
                                         value={searchDrugs}
                                         onChange={e => setSearchDrugs(e.target.value)}
-                                        style={{ minWidth: '240px', flex: '1 1 260px' }}
+                                        style={{ padding: '0.5rem 0.85rem 0.5rem 2.4rem', fontSize: '0.83rem' }}
                                     />
-                                    <select className="mac-select" value={filterDrugCat} onChange={e => setFilterDrugCat(e.target.value)}>
-                                        <option value="all">Categoría: Todas</option>
-                                        {DRUG_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                                    </select>
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className="mac-btn mac-btn-primary"
-                                    onClick={openCreateDrug}
-                                    style={{ background: 'linear-gradient(135deg, #059669, #10b981)', border: 'none', padding: '0.55rem 1.1rem', fontWeight: 800 }}
-                                >
-                                    ➕ Registrar Nueva Droga
-                                </button>
+                                <select className="mac-form-select" value={filterDrugCat} onChange={e => setFilterDrugCat(e.target.value)} style={{ padding: '0.48rem 2.2rem 0.48rem 0.8rem', fontSize: '0.82rem' }}>
+                                    <option value="all">Categoría: Todas</option>
+                                    {DRUG_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
                             </div>
 
                             {filteredDrugs.length === 0 ? (
                                 <div className="mac-doc-empty">
-                                    <div style={{ fontSize: '2.2rem', marginBottom: '0.5rem' }}>🧪</div>
-                                    <div style={{ fontWeight: 700, color: '#e2e8f0' }}>No hay sustancias registradas en Rastreo de Drogas</div>
-                                    <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '4px' }}>
+                                    <FlaskConical size={36} strokeWidth={1.5} style={{ opacity: 0.4, marginBottom: '0.6rem' }} />
+                                    <div style={{ fontWeight: 600, color: '#FFFFFF', fontSize: '0.95rem' }}>No hay sustancias registradas en Rastreo de Drogas</div>
+                                    <div style={{ fontSize: '0.82rem', color: APPLE_GLASS.muted, marginTop: '4px' }}>
                                         Registra sustancias incautadas o encontradas para documentar precio de calle, coste de cultivo, elaboración y fotos.
                                     </div>
                                 </div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(390px, 1fr))', gap: '1.15rem' }}>
+                                <div className="narcotics-drug-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(385px, 1fr))', gap: '1.1rem' }}>
                                     {filteredDrugs.map(d => {
                                         const dg = DANGER_COLORS[d.danger_level] || DANGER_COLORS.Medio;
                                         const linkedZones = (d.zone_ids || []).map(zid => zoneById.get(zid)).filter(Boolean);
@@ -1319,56 +1452,58 @@ export default function Narcotics() {
                                                 key={d.id}
                                                 onClick={() => openEditDrug(d)}
                                                 style={{
-                                                    background: 'rgba(15, 23, 42, 0.78)',
-                                                    border: '1px solid rgba(255, 255, 255, 0.09)',
-                                                    borderLeft: `4px solid ${dg.text}`,
-                                                    borderRadius: '16px',
+                                                    background: APPLE_GLASS.surface,
+                                                    backdropFilter: APPLE_GLASS.blur,
+                                                    WebkitBackdropFilter: APPLE_GLASS.blur,
+                                                    border: `1px solid ${APPLE_GLASS.border}`,
+                                                    borderRadius: '18px',
                                                     padding: '1.15rem',
                                                     cursor: 'pointer',
                                                     display: 'flex',
                                                     flexDirection: 'column',
-                                                    gap: '0.8rem',
-                                                    transition: 'transform 0.18s ease, box-shadow 0.18s ease'
+                                                    gap: '0.85rem',
+                                                    boxShadow: APPLE_GLASS.shadow,
+                                                    transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease'
                                                 }}
                                                 onMouseEnter={e => {
                                                     e.currentTarget.style.transform = 'translateY(-3px)';
-                                                    e.currentTarget.style.boxShadow = '0 14px 32px rgba(0,0,0,0.45)';
+                                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.22)';
                                                 }}
                                                 onMouseLeave={e => {
                                                     e.currentTarget.style.transform = 'translateY(0)';
-                                                    e.currentTarget.style.boxShadow = 'none';
+                                                    e.currentTarget.style.borderColor = APPLE_GLASS.border;
                                                 }}
                                             >
                                                 <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'flex-start' }}>
                                                     <div style={{
-                                                        width: '68px',
-                                                        height: '68px',
-                                                        borderRadius: '12px',
-                                                        background: 'rgba(16, 185, 129, 0.12)',
-                                                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                                                        width: '64px',
+                                                        height: '64px',
+                                                        borderRadius: '14px',
+                                                        background: 'rgba(48, 209, 88, 0.1)',
+                                                        border: '1px solid rgba(48, 209, 88, 0.3)',
                                                         overflow: 'hidden',
                                                         display: 'flex',
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         flexShrink: 0,
-                                                        fontSize: '1.7rem'
+                                                        color: APPLE_GLASS.green
                                                     }}>
                                                         {coverPhoto ? (
                                                             <img src={coverPhoto} alt={d.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                         ) : (
-                                                            <span>💊</span>
+                                                            <FlaskConical size={26} strokeWidth={1.8} />
                                                         )}
                                                     </div>
 
                                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
-                                                            <div>
-                                                                <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#fff' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                                                            <div style={{ minWidth: 0 }}>
+                                                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#FFFFFF', letterSpacing: '-0.01em' }}>
                                                                     {d.name}
                                                                 </h3>
                                                                 {d.street_name && (
-                                                                    <div style={{ fontSize: '0.76rem', color: '#6ee7b7', fontWeight: 700 }}>
-                                                                        En la calle: "{d.street_name}"
+                                                                    <div style={{ fontSize: '0.76rem', color: APPLE_GLASS.green, fontWeight: 600, marginTop: '1px' }}>
+                                                                        En calle: &ldquo;{d.street_name}&rdquo;
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1376,30 +1511,32 @@ export default function Narcotics() {
                                                                 type="button"
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteDrug(d); }}
                                                                 style={{
-                                                                    background: 'rgba(239, 68, 68, 0.12)',
-                                                                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                                                                    color: '#f87171',
-                                                                    borderRadius: '6px',
-                                                                    padding: '2px 6px',
-                                                                    fontSize: '0.7rem',
-                                                                    cursor: 'pointer'
+                                                                    background: 'rgba(255, 69, 58, 0.12)',
+                                                                    border: '1px solid rgba(255, 69, 58, 0.28)',
+                                                                    color: APPLE_GLASS.red,
+                                                                    borderRadius: '8px',
+                                                                    padding: '4px 6px',
+                                                                    cursor: 'pointer',
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center'
                                                                 }}
-                                                                title="Eliminar droga"
+                                                                title="Eliminar sustancia"
                                                             >
-                                                                🗑️
+                                                                <Trash2 size={13} strokeWidth={2} />
                                                             </button>
                                                         </div>
 
                                                         <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
-                                                            <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: 'rgba(56, 189, 248, 0.15)', color: '#7dd3fc' }}>
+                                                            <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: 'rgba(100, 210, 255, 0.14)', border: '1px solid rgba(100, 210, 255, 0.3)', color: APPLE_GLASS.cyan }}>
                                                                 {d.category}
                                                             </span>
-                                                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: dg.bg, border: `1px solid ${dg.border}`, color: dg.text }}>
-                                                                Peligro: {d.danger_level}
+                                                            <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: dg.bg, border: `1px solid ${dg.border}`, color: dg.text }}>
+                                                                Peligro {d.danger_level}
                                                             </span>
                                                             {d.photos?.length > 0 && (
-                                                                <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', color: '#e2e8f0' }}>
-                                                                    📷 {d.photos.length}
+                                                                <span style={{ fontSize: '0.67rem', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', background: 'rgba(255,255,255,0.07)', color: APPLE_GLASS.secondary, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                                    <ImageIcon size={10} />
+                                                                    {d.photos.length}
                                                                 </span>
                                                             )}
                                                         </div>
@@ -1407,37 +1544,48 @@ export default function Narcotics() {
                                                 </div>
 
                                                 {/* Economics Grid */}
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-                                                    <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', borderRadius: '8px', padding: '0.45rem 0.65rem' }}>
-                                                        <div style={{ fontSize: '0.65rem', color: '#6ee7b7', fontWeight: 800, textTransform: 'uppercase' }}>💵 Precio en Calle</div>
-                                                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fff', marginTop: '2px' }}>{d.street_price || 'Sin estimar'}</div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                                                    <div style={{ background: 'rgba(48, 209, 88, 0.08)', border: '1px solid rgba(48, 209, 88, 0.24)', borderRadius: '11px', padding: '0.5rem 0.7rem' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.66rem', color: APPLE_GLASS.green, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                            <DollarSign size={11} />
+                                                            <span>Precio en Calle</span>
+                                                        </div>
+                                                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>{d.street_price || 'Sin estimar'}</div>
                                                     </div>
-                                                    <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '8px', padding: '0.45rem 0.65rem' }}>
-                                                        <div style={{ fontSize: '0.65rem', color: '#fcd34d', fontWeight: 800, textTransform: 'uppercase' }}>🌱 Coste Cultivo/Prod.</div>
-                                                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fff', marginTop: '2px' }}>{d.cultivation_cost || 'Desconocido'}</div>
+                                                    <div style={{ background: 'rgba(255, 159, 10, 0.08)', border: '1px solid rgba(255, 159, 10, 0.24)', borderRadius: '11px', padding: '0.5rem 0.7rem' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.66rem', color: APPLE_GLASS.amber, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                            <Sprout size={11} />
+                                                            <span>Coste Cultivo</span>
+                                                        </div>
+                                                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>{d.cultivation_cost || 'Desconocido'}</div>
                                                     </div>
                                                 </div>
 
                                                 {d.cultivation_method && (
-                                                    <div style={{ fontSize: '0.78rem', color: '#cbd5e1', background: 'rgba(0,0,0,0.25)', padding: '0.5rem 0.7rem', borderRadius: '8px', lineHeight: 1.4 }}>
-                                                        <strong style={{ color: '#94a3b8', fontSize: '0.7rem', display: 'block', marginBottom: '2px' }}>⚗️ CULTIVO Y ELABORACIÓN:</strong>
+                                                    <div style={{ fontSize: '0.78rem', color: APPLE_GLASS.secondary, background: 'rgba(0, 0, 0, 0.25)', padding: '0.55rem 0.75rem', borderRadius: '10px', lineHeight: 1.45, border: `1px solid ${APPLE_GLASS.border}` }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: APPLE_GLASS.muted, fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: '2px' }}>
+                                                            <FlaskConical size={11} />
+                                                            <span>Cultivo y Elaboración</span>
+                                                        </div>
                                                         {d.cultivation_method.length > 130 ? `${d.cultivation_method.slice(0, 130)}...` : d.cultivation_method}
                                                     </div>
                                                 )}
 
                                                 {/* Zones where sold */}
-                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: 'auto' }}>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: 'auto' }}>
                                                     {linkedZones.length > 0 ? (
                                                         linkedZones.map(z => (
                                                             <span key={z.id} style={{
-                                                                fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px',
-                                                                background: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.3)', color: '#7dd3fc'
+                                                                fontSize: '0.69rem', fontWeight: 600, padding: '2px 8px', borderRadius: '8px',
+                                                                background: 'rgba(10, 132, 255, 0.14)', border: '1px solid rgba(10, 132, 255, 0.3)', color: APPLE_GLASS.cyan,
+                                                                display: 'inline-flex', alignItems: 'center', gap: '4px'
                                                             }}>
-                                                                {z.emoji || '📍'} {z.name}
+                                                                <MapPin size={10} />
+                                                                {z.name}
                                                             </span>
                                                         ))
                                                     ) : (
-                                                        <span style={{ fontSize: '0.72rem', color: '#64748b', fontStyle: 'italic' }}>Sin zonas de distribución asignadas aún</span>
+                                                        <span style={{ fontSize: '0.73rem', color: APPLE_GLASS.muted, fontStyle: 'italic' }}>Sin zonas de venta vinculadas</span>
                                                     )}
                                                 </div>
                                             </div>
@@ -1452,29 +1600,30 @@ export default function Narcotics() {
                         TAB 3: ZONAS DE NARCÓTICOS (MAP & DISTRIBUTION)
                        ============================================================ */}
                     {activeTab === 'zones' && (
-                        <div style={{
+                        <div className="narcotics-zone-workspace" style={{
                             display: 'grid',
-                            gridTemplateColumns: 'minmax(0, 1fr) 360px',
+                            gridTemplateColumns: 'minmax(0, 1fr) 365px',
                             gap: '1rem',
-                            height: 'calc(100vh - 280px)',
+                            height: 'calc(100vh - 285px)',
                             minHeight: '560px'
                         }}>
                             {/* Interactive Map */}
-                            <div style={{
+                            <div className="narcotics-map-panel" style={{
                                 position: 'relative',
-                                borderRadius: '16px',
+                                borderRadius: '18px',
                                 overflow: 'hidden',
-                                border: '1px solid rgba(255, 255, 255, 0.12)',
-                                background: '#070b14'
+                                border: `1px solid ${APPLE_GLASS.border}`,
+                                background: '#070b14',
+                                boxShadow: APPLE_GLASS.shadow
                             }}>
                                 <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
 
-                                {/* Top Overlay Controls */}
+                                {/* Top Floating Apple Control Pill */}
                                 <div style={{
                                     position: 'absolute',
-                                    top: '12px',
-                                    left: '12px',
-                                    right: '12px',
+                                    top: '14px',
+                                    left: '14px',
+                                    right: '14px',
                                     zIndex: 1000,
                                     display: 'flex',
                                     justifyContent: 'space-between',
@@ -1485,15 +1634,21 @@ export default function Narcotics() {
                                 }}>
                                     <div style={{
                                         pointerEvents: 'auto',
-                                        background: 'rgba(15, 23, 42, 0.9)',
-                                        border: '1px solid rgba(16, 185, 129, 0.4)',
+                                        background: APPLE_GLASS.surface,
+                                        backdropFilter: APPLE_GLASS.blur,
+                                        WebkitBackdropFilter: APPLE_GLASS.blur,
+                                        border: `1px solid ${APPLE_GLASS.borderStrong}`,
                                         padding: '6px 12px',
-                                        borderRadius: '10px',
+                                        borderRadius: '12px',
                                         fontSize: '0.78rem',
-                                        fontWeight: 800,
-                                        color: '#6ee7b7'
+                                        fontWeight: 600,
+                                        color: '#FFFFFF',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '7px'
                                     }}>
-                                        💊 Mapa de Zonas de Narcóticos ({filteredZonesForMap.length})
+                                        <MapPin size={14} color={APPLE_GLASS.green} />
+                                        <span>Zonas de Narcóticos ({filteredZonesForMap.length})</span>
                                     </div>
 
                                     <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -1503,147 +1658,197 @@ export default function Narcotics() {
                                                     type="button"
                                                     className="mac-btn mac-btn-primary"
                                                     onClick={() => { setDrawingPoints([]); setMapDrawMode('draw'); }}
-                                                    style={{ background: '#059669', border: 'none', fontWeight: 800, fontSize: '0.78rem' }}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px',
+                                                        background: '#248A3D',
+                                                        border: '1px solid rgba(255,255,255,0.18)',
+                                                        fontWeight: 600,
+                                                        fontSize: '0.78rem',
+                                                        borderRadius: '11px'
+                                                    }}
                                                 >
-                                                    ➕ Trazar Zona de Narcóticos (GU)
+                                                    <Plus size={14} />
+                                                    <span>Trazar Zona (Gang Unit)</span>
                                                 </button>
                                             ) : (
                                                 <>
-                                                    <span style={{ background: 'rgba(15,23,42,0.92)', padding: '6px 10px', borderRadius: '8px', fontSize: '0.75rem', border: '1px solid #34d399', color: '#6ee7b7' }}>
-                                                        📐 Clic en el mapa ({drawingPoints.length} puntos)
+                                                    <span style={{
+                                                        background: APPLE_GLASS.surface,
+                                                        backdropFilter: APPLE_GLASS.blur,
+                                                        padding: '6px 11px',
+                                                        borderRadius: '10px',
+                                                        fontSize: '0.75rem',
+                                                        border: `1px solid ${APPLE_GLASS.green}`,
+                                                        color: APPLE_GLASS.green,
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px'
+                                                    }}>
+                                                        <Crosshair size={13} />
+                                                        Vértices: {drawingPoints.length}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         className="mac-btn mac-btn-secondary"
                                                         onClick={() => setDrawingPoints(p => p.slice(0, -1))}
                                                         disabled={drawingPoints.length === 0}
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem' }}
                                                     >
-                                                        ↩️ Deshacer
+                                                        <Undo2 size={13} />
+                                                        <span>Deshacer</span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         className="mac-btn mac-btn-primary"
                                                         onClick={finishDrawingZone}
                                                         disabled={drawingPoints.length < 3}
-                                                        style={{ background: '#10b981', border: 'none' }}
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#248A3D', border: 'none', fontSize: '0.75rem' }}
                                                     >
-                                                        ✅ Guardar Zona
+                                                        <Check size={13} />
+                                                        <span>Guardar Zona</span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         className="mac-btn mac-btn-secondary"
                                                         onClick={() => { setDrawingPoints([]); setMapDrawMode('view'); }}
-                                                        style={{ color: '#f87171' }}
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: APPLE_GLASS.red, fontSize: '0.75rem' }}
                                                     >
-                                                        ✖ Cancelar
+                                                        <X size={13} />
+                                                        <span>Cancelar</span>
                                                     </button>
                                                 </>
                                             )
                                         ) : (
                                             <span style={{
-                                                background: 'rgba(15, 23, 42, 0.9)',
-                                                border: '1px solid rgba(255, 255, 255, 0.14)',
+                                                background: APPLE_GLASS.surface,
+                                                backdropFilter: APPLE_GLASS.blur,
+                                                border: `1px solid ${APPLE_GLASS.border}`,
                                                 padding: '6px 12px',
-                                                borderRadius: '10px',
+                                                borderRadius: '12px',
                                                 fontSize: '0.74rem',
-                                                color: '#94a3b8'
+                                                color: APPLE_GLASS.secondary,
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '6px'
                                             }}>
-                                                🔒 Solo Gang Unit puede trazar nuevas zonas (puedes consultar y vincular drogas/narcos)
+                                                <Lock size={12} color={APPLE_GLASS.amber} />
+                                                <span>Trazado reservado a Gang Unit (puedes vincular drogas y narcos)</span>
                                             </span>
                                         )}
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Zones Directory & Filter Sidebar */}
-                            <div style={{
-                                background: 'rgba(15, 23, 42, 0.85)',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                borderRadius: '16px',
+                            {/* Frosted Directory Sidebar */}
+                            <div className="narcotics-zone-directory" style={{
+                                background: APPLE_GLASS.surface,
+                                backdropFilter: APPLE_GLASS.blur,
+                                WebkitBackdropFilter: APPLE_GLASS.blur,
+                                border: `1px solid ${APPLE_GLASS.border}`,
+                                borderRadius: '18px',
                                 display: 'flex',
                                 flexDirection: 'column',
-                                overflow: 'hidden'
+                                overflow: 'hidden',
+                                boxShadow: APPLE_GLASS.shadow
                             }}>
-                                <div style={{ padding: '0.9rem', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                                    <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#f8fafc' }}>
-                                        🗺️ Directorio de Puntos de Venta
+                                <div style={{ padding: '1rem', borderBottom: `1px solid ${APPLE_GLASS.border}`, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.88rem', color: '#FFFFFF' }}>
+                                        <Layers size={15} color={APPLE_GLASS.blue} />
+                                        <span>Puntos de Distribución</span>
                                     </div>
-                                    <input
-                                        type="text"
-                                        className="mac-input"
-                                        placeholder="🔍 Buscar zona o banda..."
-                                        value={zoneSearch}
-                                        onChange={e => setZoneSearch(e.target.value)}
-                                        style={{ fontSize: '0.78rem' }}
-                                    />
-                                    <select className="mac-select" value={zoneFilterDrug} onChange={e => setZoneFilterDrug(e.target.value)} style={{ fontSize: '0.76rem' }}>
-                                        <option value="all">💊 Filtrar por Droga: Todas</option>
+                                    <div className="mac-input-with-icon">
+                                        <span className="mac-input-icon"><Search size={13} /></span>
+                                        <input
+                                            type="text"
+                                            className="mac-form-input has-icon"
+                                            placeholder="Buscar zona o banda..."
+                                            value={zoneSearch}
+                                            onChange={e => setZoneSearch(e.target.value)}
+                                            style={{ fontSize: '0.78rem', padding: '0.45rem 0.7rem 0.45rem 2.2rem' }}
+                                        />
+                                    </div>
+                                    <select className="mac-form-select" value={zoneFilterDrug} onChange={e => setZoneFilterDrug(e.target.value)} style={{ fontSize: '0.77rem', padding: '0.42rem 2rem 0.42rem 0.7rem' }}>
+                                        <option value="all">Droga: Todas las sustancias</option>
                                         {drugs.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                     </select>
-                                    <select className="mac-select" value={zoneFilterTrafficker} onChange={e => setZoneFilterTrafficker(e.target.value)} style={{ fontSize: '0.76rem' }}>
-                                        <option value="all">🕶️ Filtrar por Traficante: Todos</option>
+                                    <select className="mac-form-select" value={zoneFilterTrafficker} onChange={e => setZoneFilterTrafficker(e.target.value)} style={{ fontSize: '0.77rem', padding: '0.42rem 2rem 0.42rem 0.7rem' }}>
+                                        <option value="all">Traficante: Todos</option>
                                         {traffickers.map(t => <option key={t.id} value={t.id}>{t.full_name}{t.alias ? ` "${t.alias}"` : ''}</option>)}
                                     </select>
                                 </div>
 
-                                <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }} className="custom-scrollbar">
+                                <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }} className="custom-scrollbar">
                                     {filteredZonesForMap.length === 0 ? (
-                                        <div style={{ textAlign: 'center', color: '#64748b', fontSize: '0.8rem', padding: '2rem 0.5rem' }}>
-                                            No hay zonas de narcóticos que coincidan con el filtro.<br />
-                                            Los miembros de Gang Unit pueden trazar zonas aquí o en el Mapa Táctico.
+                                        <div style={{ textAlign: 'center', color: APPLE_GLASS.muted, fontSize: '0.8rem', padding: '2.5rem 0.75rem', lineHeight: 1.5 }}>
+                                            No hay zonas de narcóticos que coincidan.<br />
+                                            Gang Unit puede trazarlas aquí o desde el Mapa Táctico.
                                         </div>
                                     ) : (
                                         filteredZonesForMap.map(z => {
                                             const zDrugs = Array.isArray(z.narcotics_drugs) ? z.narcotics_drugs : [];
                                             const zTraffs = Array.isArray(z.narcotics_traffickers) ? z.narcotics_traffickers : [];
+                                            const isSel = selectedZoneId === z.id;
                                             return (
                                                 <div
                                                     key={z.id}
                                                     onClick={() => flyToZone(z.id)}
                                                     style={{
-                                                        background: selectedZoneId === z.id ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255,255,255,0.03)',
-                                                        border: selectedZoneId === z.id ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.08)',
-                                                        borderLeft: `4px solid ${z.color || '#10b981'}`,
-                                                        borderRadius: '10px',
-                                                        padding: '0.7rem',
-                                                        cursor: 'pointer'
+                                                        background: isSel ? 'rgba(48, 209, 88, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                                                        border: isSel ? `1px solid ${APPLE_GLASS.green}` : `1px solid ${APPLE_GLASS.border}`,
+                                                        borderLeft: `3.5px solid ${z.color || APPLE_GLASS.green}`,
+                                                        borderRadius: '12px',
+                                                        padding: '0.75rem',
+                                                        cursor: 'pointer',
+                                                        transition: 'background 0.15s ease'
                                                     }}
                                                 >
                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                                                        <strong style={{ fontSize: '0.84rem', color: '#f8fafc' }}>
-                                                            {z.emoji || '💊'} {z.name}
-                                                        </strong>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                                                            <MapPin size={13} color={z.color || APPLE_GLASS.green} style={{ flexShrink: 0 }} />
+                                                            <strong style={{ fontSize: '0.83rem', color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                {z.name}
+                                                            </strong>
+                                                        </div>
                                                         <button
                                                             type="button"
                                                             onClick={(e) => { e.stopPropagation(); openEditZoneModal(z); }}
                                                             style={{
-                                                                background: 'rgba(56, 189, 248, 0.14)',
-                                                                border: '1px solid rgba(56, 189, 248, 0.35)',
-                                                                color: '#7dd3fc',
-                                                                borderRadius: '6px',
-                                                                padding: '2px 7px',
+                                                                background: 'rgba(10, 132, 255, 0.15)',
+                                                                border: '1px solid rgba(10, 132, 255, 0.32)',
+                                                                color: APPLE_GLASS.cyan,
+                                                                borderRadius: '7px',
+                                                                padding: '2px 8px',
                                                                 fontSize: '0.68rem',
-                                                                fontWeight: 700,
-                                                                cursor: 'pointer'
+                                                                fontWeight: 600,
+                                                                cursor: 'pointer',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                flexShrink: 0
                                                             }}
                                                         >
-                                                            {isGU ? '✏️ Editar' : '🔗 Ligar'}
+                                                            <Edit3 size={10} />
+                                                            <span>{isGU ? 'Editar' : 'Ligar'}</span>
                                                         </button>
                                                     </div>
 
                                                     {z.description && (
-                                                        <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '3px' }}>{z.description}</div>
+                                                        <div style={{ fontSize: '0.73rem', color: APPLE_GLASS.muted, marginTop: '4px' }}>{z.description}</div>
                                                     )}
 
                                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
                                                         {zDrugs.map(d => (
-                                                            <span key={d.id} style={{ fontSize: '0.66rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(16,185,129,0.18)', color: '#6ee7b7', fontWeight: 700 }}>
-                                                                💊 {d.name}
+                                                            <span key={d.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.66rem', padding: '2px 6px', borderRadius: '6px', background: 'rgba(48,209,88,0.16)', color: APPLE_GLASS.green, fontWeight: 600 }}>
+                                                                <FlaskConical size={9} />
+                                                                {d.name}
                                                             </span>
                                                         ))}
                                                         {zTraffs.map(t => (
-                                                            <span key={t.id} style={{ fontSize: '0.66rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(168,85,247,0.18)', color: '#d8b4fe', fontWeight: 700 }}>
-                                                                🕶️ {t.alias || t.full_name}
+                                                            <span key={t.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.66rem', padding: '2px 6px', borderRadius: '6px', background: 'rgba(191,90,242,0.16)', color: '#d8b4fe', fontWeight: 600 }}>
+                                                                <User size={9} />
+                                                                {t.alias || t.full_name}
                                                             </span>
                                                         ))}
                                                     </div>
@@ -1666,7 +1871,7 @@ export default function Narcotics() {
                     <div
                         className="mac-modal-card"
                         onClick={e => e.stopPropagation()}
-                        style={{ maxWidth: '900px', width: '96%', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+                        style={{ maxWidth: '900px', width: '96%', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: '#141418', borderRadius: '22px' }}
                     >
                         <div className="mac-modal-header">
                             <div className="mac-window-dots">
@@ -1674,37 +1879,36 @@ export default function Narcotics() {
                                 <span className="mac-window-dot min" />
                                 <span className="mac-window-dot max" />
                             </div>
-                            <span className="mac-modal-title">
-                                {traffickerForm.id ? `🕶️ Expediente: ${traffickerForm.full_name}` : '➕ Nuevo Perfil de Narcotraficante'}
+                            <span className="mac-modal-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                                <User size={15} color={APPLE_GLASS.purple} />
+                                {traffickerForm.id ? `Expediente: ${traffickerForm.full_name}` : 'Nuevo Perfil de Narcotraficante'}
                             </span>
                             <div style={{ width: 52 }} />
                         </div>
 
-                        {/* Modal Subtabs */}
-                        <div style={{ display: 'flex', gap: '6px', padding: '0.65rem 1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.2)', flexWrap: 'wrap' }}>
-                            {[
-                                { id: 'profile', label: '👤 Perfil, Fotos y Bandas' },
-                                { id: 'assets', label: `🚗 Vehículos (${traffickerForm.vehicles.length}) y 📦 Droga Requisada (${traffickerForm.seized_drugs.length})` },
-                                { id: 'links', label: `🔗 Zonas (${traffickerForm.zone_ids.length}), Incidentes (${traffickerForm.incident_ids.length}) e Interrogatorios (${traffickerForm.interrogation_ids.length})` }
-                            ].map(mt => (
-                                <button
-                                    key={mt.id}
-                                    type="button"
-                                    onClick={() => setTraffickerModalTab(mt.id)}
-                                    style={{
-                                        background: traffickerModalTab === mt.id ? 'rgba(168, 85, 247, 0.25)' : 'rgba(255,255,255,0.04)',
-                                        border: traffickerModalTab === mt.id ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.08)',
-                                        color: traffickerModalTab === mt.id ? '#e9d5ff' : '#94a3b8',
-                                        padding: '0.4rem 0.85rem',
-                                        borderRadius: '8px',
-                                        fontSize: '0.78rem',
-                                        fontWeight: 700,
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    {mt.label}
-                                </button>
-                            ))}
+                        {/* Modal Apple Segmented Bar */}
+                        <div style={{ padding: '0.65rem 1.25rem', borderBottom: `1px solid ${APPLE_GLASS.border}`, background: 'rgba(0,0,0,0.25)' }}>
+                            <div className="mac-doc-tabs" style={{ width: 'fit-content' }}>
+                                {[
+                                    { id: 'profile', label: 'Perfil, Fotos y Bandas', icon: User },
+                                    { id: 'assets', label: `Vehículos (${traffickerForm.vehicles.length}) y Decomisos (${traffickerForm.seized_drugs.length})`, icon: Package },
+                                    { id: 'links', label: `Zonas (${traffickerForm.zone_ids.length}), Incidentes (${traffickerForm.incident_ids.length}) e Interrogatorios (${traffickerForm.interrogation_ids.length})`, icon: Layers }
+                                ].map(mt => {
+                                    const Icon = mt.icon;
+                                    return (
+                                        <button
+                                            key={mt.id}
+                                            type="button"
+                                            onClick={() => setTraffickerModalTab(mt.id)}
+                                            className={`mac-doc-tab ${traffickerModalTab === mt.id ? 'active' : ''}`}
+                                            style={{ fontSize: '0.78rem', padding: '0.42rem 0.9rem' }}
+                                        >
+                                            <Icon size={13} />
+                                            <span>{mt.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
 
                         <form onSubmit={handleSaveTrafficker} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
@@ -1712,25 +1916,26 @@ export default function Narcotics() {
                                 {traffickerModalTab === 'profile' && (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                                         {/* Photo + Basic Info */}
-                                        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center', background: 'rgba(0,0,0,0.25)', padding: '1rem', borderRadius: '12px' }}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                                        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: `1px solid ${APPLE_GLASS.border}`, padding: '1rem', borderRadius: '14px' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px' }}>
                                                 <div
                                                     onClick={() => traffickerForm.photo_url && setLightboxUrl(traffickerForm.photo_url)}
                                                     style={{
-                                                        width: '92px', height: '92px', borderRadius: '14px',
-                                                        background: '#1e293b', border: '2px solid rgba(168, 85, 247, 0.45)',
+                                                        width: '92px', height: '92px', borderRadius: '18px',
+                                                        background: '#1c1c22', border: '1px solid rgba(191, 90, 242, 0.45)',
                                                         overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                        fontSize: '2.2rem', cursor: traffickerForm.photo_url ? 'zoom-in' : 'default'
+                                                        color: APPLE_GLASS.muted, cursor: traffickerForm.photo_url ? 'zoom-in' : 'default'
                                                     }}
                                                 >
                                                     {traffickerForm.photo_url ? (
                                                         <img src={traffickerForm.photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     ) : (
-                                                        <span>🕶️</span>
+                                                        <User size={34} strokeWidth={1.6} />
                                                     )}
                                                 </div>
-                                                <label style={{ fontSize: '0.74rem', color: '#c084fc', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
-                                                    📷 Subir Foto
+                                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.73rem', color: APPLE_GLASS.blue, fontWeight: 600, cursor: 'pointer' }}>
+                                                    <Camera size={12} />
+                                                    <span>Subir Foto</span>
                                                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleUploadTraffickerPhoto(e.target.files[0], false)} />
                                                 </label>
                                             </div>
@@ -1738,23 +1943,23 @@ export default function Narcotics() {
                                             <div style={{ flex: 1, minWidth: '250px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
                                                 <div>
                                                     <label className="mac-form-label">Nombre Completo *</label>
-                                                    <input className="mac-input" required value={traffickerForm.full_name} onChange={e => setTraffickerForm({ ...traffickerForm, full_name: e.target.value })} placeholder="Ej: Mateo Mendoza" />
+                                                    <input className="mac-form-input" required value={traffickerForm.full_name} onChange={e => setTraffickerForm({ ...traffickerForm, full_name: e.target.value })} placeholder="Ej: Mateo Mendoza" />
                                                 </div>
                                                 <div>
                                                     <label className="mac-form-label">Alias / Apodo</label>
-                                                    <input className="mac-input" value={traffickerForm.alias} onChange={e => setTraffickerForm({ ...traffickerForm, alias: e.target.value })} placeholder="Ej: El Flaco" />
+                                                    <input className="mac-form-input" value={traffickerForm.alias} onChange={e => setTraffickerForm({ ...traffickerForm, alias: e.target.value })} placeholder="Ej: El Flaco" />
                                                 </div>
                                                 <div>
                                                     <label className="mac-form-label">ID / DNI</label>
-                                                    <input className="mac-input" value={traffickerForm.citizen_id} onChange={e => setTraffickerForm({ ...traffickerForm, citizen_id: e.target.value })} placeholder="Ej: L175B97K" />
+                                                    <input className="mac-form-input" value={traffickerForm.citizen_id} onChange={e => setTraffickerForm({ ...traffickerForm, citizen_id: e.target.value })} placeholder="Ej: L175B97K" />
                                                 </div>
                                                 <div>
                                                     <label className="mac-form-label">Teléfono</label>
-                                                    <input className="mac-input" value={traffickerForm.phone} onChange={e => setTraffickerForm({ ...traffickerForm, phone: e.target.value })} placeholder="Ej: 555-0192" />
+                                                    <input className="mac-form-input" value={traffickerForm.phone} onChange={e => setTraffickerForm({ ...traffickerForm, phone: e.target.value })} placeholder="Ej: 555-0192" />
                                                 </div>
                                                 <div>
                                                     <label className="mac-form-label">Estado</label>
-                                                    <select className="mac-select" value={traffickerForm.status} onChange={e => setTraffickerForm({ ...traffickerForm, status: e.target.value })}>
+                                                    <select className="mac-form-select" value={traffickerForm.status} onChange={e => setTraffickerForm({ ...traffickerForm, status: e.target.value })}>
                                                         <option value="Activo">Activo</option>
                                                         <option value="En Búsqueda">En Búsqueda</option>
                                                         <option value="Detenido">Detenido</option>
@@ -1764,7 +1969,7 @@ export default function Narcotics() {
                                                 </div>
                                                 <div>
                                                     <label className="mac-form-label">Nivel de Amenaza</label>
-                                                    <select className="mac-select" value={traffickerForm.threat_level} onChange={e => setTraffickerForm({ ...traffickerForm, threat_level: e.target.value })}>
+                                                    <select className="mac-form-select" value={traffickerForm.threat_level} onChange={e => setTraffickerForm({ ...traffickerForm, threat_level: e.target.value })}>
                                                         <option value="Bajo">Bajo</option>
                                                         <option value="Medio">Medio</option>
                                                         <option value="Alto">Alto</option>
@@ -1777,23 +1982,27 @@ export default function Narcotics() {
                                         {/* Gallery Photos */}
                                         <div>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                                <label className="mac-form-label" style={{ margin: 0 }}>📸 Galería / Fotos de Vigilancia</label>
-                                                <label style={{ fontSize: '0.75rem', color: '#38bdf8', fontWeight: 700, cursor: 'pointer' }}>
-                                                    + Añadir Foto
+                                                <label className="mac-form-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                    <ImageIcon size={13} color={APPLE_GLASS.cyan} />
+                                                    <span>Galería y Vigilancia</span>
+                                                </label>
+                                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem', color: APPLE_GLASS.blue, fontWeight: 600, cursor: 'pointer' }}>
+                                                    <Plus size={12} />
+                                                    <span>Añadir Foto</span>
                                                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleUploadTraffickerPhoto(e.target.files[0], true)} />
                                                 </label>
                                             </div>
                                             {traffickerForm.gallery_photos.length > 0 && (
                                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                                     {traffickerForm.gallery_photos.map((url, idx) => (
-                                                        <div key={idx} style={{ position: 'relative', width: '82px', height: '82px', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.15)' }}>
+                                                        <div key={idx} style={{ position: 'relative', width: '82px', height: '82px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${APPLE_GLASS.borderStrong}` }}>
                                                             <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(url)} />
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setTraffickerForm(prev => ({ ...prev, gallery_photos: prev.gallery_photos.filter((_, i) => i !== idx) }))}
-                                                                style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(0,0,0,0.75)', color: '#f87171', border: 'none', borderRadius: '4px', fontSize: '0.65rem', cursor: 'pointer', padding: '1px 4px' }}
+                                                                style={{ position: 'absolute', top: '3px', right: '3px', background: 'rgba(0,0,0,0.75)', color: APPLE_GLASS.red, border: 'none', borderRadius: '50%', width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                                                             >
-                                                                ✕
+                                                                <X size={11} />
                                                             </button>
                                                         </div>
                                                     ))}
@@ -1803,10 +2012,13 @@ export default function Narcotics() {
 
                                         {/* Linked Criminal Groups */}
                                         <div>
-                                            <label className="mac-form-label">🏴 Grupos Criminales / Bandas Ligadas</label>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '10px', maxHeight: '140px', overflowY: 'auto' }}>
+                                            <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                <ShieldAlert size={13} color={APPLE_GLASS.red} />
+                                                <span>Grupos Criminales / Bandas Asociadas</span>
+                                            </label>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.75rem', borderRadius: '12px', maxHeight: '140px', overflowY: 'auto' }}>
                                                 {gangs.length === 0 ? (
-                                                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>No hay grupos criminales activos en la carpeta actual.</span>
+                                                    <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>No hay grupos criminales activos en la carpeta actual.</span>
                                                 ) : (
                                                     gangs.map(g => {
                                                         const gId = g.id || g.gang_id;
@@ -1818,20 +2030,21 @@ export default function Narcotics() {
                                                                 onClick={() => toggleIdInTrafficker('gang_ids', gId)}
                                                                 style={{
                                                                     padding: '4px 10px',
-                                                                    borderRadius: '8px',
-                                                                    fontSize: '0.76rem',
-                                                                    fontWeight: 700,
+                                                                    borderRadius: '9px',
+                                                                    fontSize: '0.75rem',
+                                                                    fontWeight: 600,
                                                                     cursor: 'pointer',
-                                                                    background: selected ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.04)',
-                                                                    border: selected ? `1px solid ${g.color || '#10b981'}` : '1px solid rgba(255,255,255,0.1)',
-                                                                    color: selected ? '#fff' : '#94a3b8',
+                                                                    background: selected ? 'rgba(48, 209, 88, 0.18)' : 'rgba(255,255,255,0.04)',
+                                                                    border: selected ? `1px solid ${g.color || APPLE_GLASS.green}` : `1px solid ${APPLE_GLASS.border}`,
+                                                                    color: selected ? '#FFFFFF' : APPLE_GLASS.muted,
                                                                     display: 'inline-flex',
                                                                     alignItems: 'center',
                                                                     gap: '5px'
                                                                 }}
                                                             >
-                                                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: g.color || '#ef4444' }} />
-                                                                {g.name} {selected ? '✓' : ''}
+                                                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: g.color || APPLE_GLASS.red }} />
+                                                                <span>{g.name}</span>
+                                                                {selected && <Check size={11} color={APPLE_GLASS.green} />}
                                                             </button>
                                                         );
                                                     })
@@ -1841,9 +2054,12 @@ export default function Narcotics() {
 
                                         {/* Notes */}
                                         <div>
-                                            <label className="mac-form-label">📝 Notas de Inteligencia / Modus Operandi</label>
+                                            <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                <FileText size={13} color={APPLE_GLASS.secondary} />
+                                                <span>Notas de Inteligencia / Modus Operandi</span>
+                                            </label>
                                             <textarea
-                                                className="mac-input"
+                                                className="mac-form-textarea"
                                                 rows={3}
                                                 value={traffickerForm.notes}
                                                 onChange={e => setTraffickerForm({ ...traffickerForm, notes: e.target.value })}
@@ -1854,39 +2070,46 @@ export default function Narcotics() {
                                 )}
 
                                 {traffickerModalTab === 'assets' && (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                                         {/* Vehicles Section */}
-                                        <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '12px', padding: '1rem', border: '1px solid rgba(255,255,255,0.08)' }}>
-                                            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', color: '#60a5fa' }}>🚗 Vehículos del Narcotraficante</h4>
+                                        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '14px', padding: '1rem', border: `1px solid ${APPLE_GLASS.border}` }}>
+                                            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', fontWeight: 700, color: APPLE_GLASS.blue, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <Car size={16} />
+                                                <span>Vehículos del Narcotraficante</span>
+                                            </h4>
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem', marginBottom: '0.65rem' }}>
-                                                <input className="mac-input" placeholder="Modelo (ej: Sultan RS)" value={newVehicle.model} onChange={e => setNewVehicle({ ...newVehicle, model: e.target.value })} />
-                                                <input className="mac-input" placeholder="Matrícula" value={newVehicle.plate} onChange={e => setNewVehicle({ ...newVehicle, plate: e.target.value })} />
-                                                <input className="mac-input" placeholder="Color" value={newVehicle.color} onChange={e => setNewVehicle({ ...newVehicle, color: e.target.value })} />
-                                                <input className="mac-input" placeholder="Notas" value={newVehicle.notes} onChange={e => setNewVehicle({ ...newVehicle, notes: e.target.value })} />
+                                                <input className="mac-form-input" placeholder="Modelo (ej: Sultan RS)" value={newVehicle.model} onChange={e => setNewVehicle({ ...newVehicle, model: e.target.value })} />
+                                                <input className="mac-form-input" placeholder="Matrícula" value={newVehicle.plate} onChange={e => setNewVehicle({ ...newVehicle, plate: e.target.value })} />
+                                                <input className="mac-form-input" placeholder="Color" value={newVehicle.color} onChange={e => setNewVehicle({ ...newVehicle, color: e.target.value })} />
+                                                <input className="mac-form-input" placeholder="Notas" value={newVehicle.notes} onChange={e => setNewVehicle({ ...newVehicle, notes: e.target.value })} />
                                             </div>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                                <label style={{ fontSize: '0.74rem', color: '#94a3b8', cursor: 'pointer' }}>
-                                                    📷 {newVehicle.image_url ? 'Foto lista ✓' : 'Adjuntar foto vehículo'}
+                                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: newVehicle.image_url ? APPLE_GLASS.green : APPLE_GLASS.secondary, cursor: 'pointer' }}>
+                                                    <Camera size={13} />
+                                                    <span>{newVehicle.image_url ? 'Foto adjuntada' : 'Adjuntar foto del vehículo'}</span>
                                                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleUploadVehiclePhoto(e.target.files[0])} />
                                                 </label>
-                                                <button type="button" className="mac-btn mac-btn-primary" onClick={handleAddVehicle} style={{ padding: '0.35rem 0.9rem', fontSize: '0.78rem' }}>
-                                                    + Añadir Vehículo
+                                                <button type="button" className="mac-btn mac-btn-primary" onClick={handleAddVehicle} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '0.38rem 0.9rem', fontSize: '0.78rem', background: APPLE_GLASS.blue, border: 'none', borderRadius: '9px' }}>
+                                                    <Plus size={14} />
+                                                    <span>Añadir Vehículo</span>
                                                 </button>
                                             </div>
 
                                             {traffickerForm.vehicles.length > 0 && (
-                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.6rem' }}>
+                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: '0.6rem' }}>
                                                     {traffickerForm.vehicles.map((v, idx) => (
-                                                        <div key={v.id || idx} style={{ background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '0.6rem', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                        <div key={v.id || idx} style={{ background: 'rgba(0,0,0,0.32)', border: `1px solid ${APPLE_GLASS.border}`, borderRadius: '10px', padding: '0.6rem', display: 'flex', gap: '9px', alignItems: 'center' }}>
                                                             {v.image_url && (
-                                                                <img src={v.image_url} alt="" style={{ width: '44px', height: '44px', borderRadius: '6px', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(v.image_url)} />
+                                                                <img src={v.image_url} alt="" style={{ width: '44px', height: '44px', borderRadius: '7px', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(v.image_url)} />
                                                             )}
                                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                                <div style={{ fontWeight: 800, fontSize: '0.8rem', color: '#fff' }}>{v.model || 'Vehículo'}</div>
-                                                                <div style={{ fontSize: '0.72rem', color: '#60a5fa', fontFamily: 'monospace' }}>{v.plate || 'SIN MATRÍCULA'} {v.color ? `• ${v.color}` : ''}</div>
-                                                                {v.notes && <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{v.notes}</div>}
+                                                                <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#FFFFFF' }}>{v.model || 'Vehículo'}</div>
+                                                                <div style={{ fontSize: '0.72rem', color: APPLE_GLASS.cyan, fontFamily: 'monospace' }}>{v.plate || 'SIN MATRÍCULA'} {v.color ? `• ${v.color}` : ''}</div>
+                                                                {v.notes && <div style={{ fontSize: '0.7rem', color: APPLE_GLASS.muted }}>{v.notes}</div>}
                                                             </div>
-                                                            <button type="button" onClick={() => setTraffickerForm(prev => ({ ...prev, vehicles: prev.vehicles.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer' }}>✕</button>
+                                                            <button type="button" onClick={() => setTraffickerForm(prev => ({ ...prev, vehicles: prev.vehicles.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: APPLE_GLASS.red, cursor: 'pointer', display: 'inline-flex' }}>
+                                                                <X size={14} />
+                                                            </button>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -1894,11 +2117,14 @@ export default function Narcotics() {
                                         </div>
 
                                         {/* Seized Drugs Section */}
-                                        <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '12px', padding: '1rem', border: '1px solid rgba(245,158,11,0.25)' }}>
-                                            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', color: '#fbbf24' }}>📦 Droga Requisada / Decomisos</h4>
+                                        <div style={{ background: 'rgba(255, 159, 10, 0.05)', borderRadius: '14px', padding: '1rem', border: '1px solid rgba(255, 159, 10, 0.24)' }}>
+                                            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', fontWeight: 700, color: APPLE_GLASS.amber, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <Package size={16} />
+                                                <span>Droga Requisada / Decomisos</span>
+                                            </h4>
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem', marginBottom: '0.65rem' }}>
                                                 <select
-                                                    className="mac-select"
+                                                    className="mac-form-select"
                                                     value={newSeizure.drug_id}
                                                     onChange={e => setNewSeizure({ ...newSeizure, drug_id: e.target.value })}
                                                 >
@@ -1906,47 +2132,52 @@ export default function Narcotics() {
                                                     {drugs.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                                 </select>
                                                 {!newSeizure.drug_id && (
-                                                    <input className="mac-input" placeholder="O escribir sustancia..." value={newSeizure.drug_name} onChange={e => setNewSeizure({ ...newSeizure, drug_name: e.target.value })} />
+                                                    <input className="mac-form-input" placeholder="O escribir sustancia..." value={newSeizure.drug_name} onChange={e => setNewSeizure({ ...newSeizure, drug_name: e.target.value })} />
                                                 )}
-                                                <input className="mac-input" placeholder="Cantidad (ej: 500)" value={newSeizure.quantity} onChange={e => setNewSeizure({ ...newSeizure, quantity: e.target.value })} />
-                                                <select className="mac-select" value={newSeizure.unit} onChange={e => setNewSeizure({ ...newSeizure, unit: e.target.value })}>
+                                                <input className="mac-form-input" placeholder="Cantidad (ej: 500)" value={newSeizure.quantity} onChange={e => setNewSeizure({ ...newSeizure, quantity: e.target.value })} />
+                                                <select className="mac-form-select" value={newSeizure.unit} onChange={e => setNewSeizure({ ...newSeizure, unit: e.target.value })}>
                                                     <option value="gramos">gramos</option>
                                                     <option value="kilos">kilos</option>
                                                     <option value="dosis / pastillas">dosis / pastillas</option>
                                                     <option value="plantas">plantas</option>
                                                     <option value="bolsas / fardos">bolsas / fardos</option>
                                                 </select>
-                                                <input className="mac-input" type="date" value={newSeizure.date} onChange={e => setNewSeizure({ ...newSeizure, date: e.target.value })} />
-                                                <input className="mac-input" placeholder="Valor est. ($)" value={newSeizure.value_est} onChange={e => setNewSeizure({ ...newSeizure, value_est: e.target.value })} />
+                                                <input className="mac-form-input" type="date" value={newSeizure.date} onChange={e => setNewSeizure({ ...newSeizure, date: e.target.value })} />
+                                                <input className="mac-form-input" placeholder="Valor est. ($)" value={newSeizure.value_est} onChange={e => setNewSeizure({ ...newSeizure, value_est: e.target.value })} />
                                             </div>
-                                            <input className="mac-input" style={{ width: '100%', marginBottom: '0.6rem' }} placeholder="Observaciones del decomiso (lugar, circunstancias)..." value={newSeizure.notes} onChange={e => setNewSeizure({ ...newSeizure, notes: e.target.value })} />
+                                            <input className="mac-form-input" style={{ width: '100%', marginBottom: '0.65rem' }} placeholder="Observaciones del decomiso (lugar, circunstancias)..." value={newSeizure.notes} onChange={e => setNewSeizure({ ...newSeizure, notes: e.target.value })} />
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                                <label style={{ fontSize: '0.74rem', color: '#94a3b8', cursor: 'pointer' }}>
-                                                    📷 {newSeizure.photo_url ? 'Foto evidencia lista ✓' : 'Adjuntar foto del decomiso'}
+                                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: newSeizure.photo_url ? APPLE_GLASS.green : APPLE_GLASS.secondary, cursor: 'pointer' }}>
+                                                    <Camera size={13} />
+                                                    <span>{newSeizure.photo_url ? 'Foto evidencia lista' : 'Adjuntar foto del decomiso'}</span>
                                                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleUploadSeizurePhoto(e.target.files[0])} />
                                                 </label>
-                                                <button type="button" className="mac-btn mac-btn-primary" onClick={handleAddSeizure} style={{ background: '#d97706', border: 'none', padding: '0.35rem 0.9rem', fontSize: '0.78rem' }}>
-                                                    + Registrar Decomiso
+                                                <button type="button" className="mac-btn mac-btn-primary" onClick={handleAddSeizure} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#B25000', border: 'none', padding: '0.38rem 0.9rem', fontSize: '0.78rem', borderRadius: '9px' }}>
+                                                    <Plus size={14} />
+                                                    <span>Registrar Decomiso</span>
                                                 </button>
                                             </div>
 
                                             {traffickerForm.seized_drugs.length > 0 && (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                                     {traffickerForm.seized_drugs.map((s, idx) => (
-                                                        <div key={s.id || idx} style={{ background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: '8px', padding: '0.6rem', display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                                        <div key={s.id || idx} style={{ background: 'rgba(0,0,0,0.32)', border: '1px solid rgba(255,159,10,0.22)', borderRadius: '10px', padding: '0.65rem', display: 'flex', gap: '10px', alignItems: 'center' }}>
                                                             {s.photo_url && (
-                                                                <img src={s.photo_url} alt="" style={{ width: '48px', height: '48px', borderRadius: '6px', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(s.photo_url)} />
+                                                                <img src={s.photo_url} alt="" style={{ width: '48px', height: '48px', borderRadius: '7px', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(s.photo_url)} />
                                                             )}
                                                             <div style={{ flex: 1 }}>
-                                                                <div style={{ fontWeight: 800, fontSize: '0.82rem', color: '#fde68a' }}>
-                                                                    💊 {s.drug_name} — {s.quantity} {s.unit}
+                                                                <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#FFD60A', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                                    <FlaskConical size={12} />
+                                                                    <span>{s.drug_name} — {s.quantity} {s.unit}</span>
                                                                 </div>
-                                                                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                                                                    📅 {s.date || 'S/F'} {s.value_est ? `• 💵 Valor est.: ${s.value_est}` : ''}
+                                                                <div style={{ fontSize: '0.72rem', color: APPLE_GLASS.muted, marginTop: '2px' }}>
+                                                                    Fecha: {s.date || 'S/F'} {s.value_est ? `• Valor estimado: ${s.value_est}` : ''}
                                                                 </div>
-                                                                {s.notes && <div style={{ fontSize: '0.74rem', color: '#cbd5e1', marginTop: '2px' }}>{s.notes}</div>}
+                                                                {s.notes && <div style={{ fontSize: '0.74rem', color: APPLE_GLASS.secondary, marginTop: '2px' }}>{s.notes}</div>}
                                                             </div>
-                                                            <button type="button" onClick={() => setTraffickerForm(prev => ({ ...prev, seized_drugs: prev.seized_drugs.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer' }}>✕</button>
+                                                            <button type="button" onClick={() => setTraffickerForm(prev => ({ ...prev, seized_drugs: prev.seized_drugs.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: APPLE_GLASS.red, cursor: 'pointer', display: 'inline-flex' }}>
+                                                                <X size={14} />
+                                                            </button>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -1959,10 +2190,13 @@ export default function Narcotics() {
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
                                         {/* Zonas de Narcóticos donde vende */}
                                         <div>
-                                            <label className="mac-form-label">🗺️ Zonas de Narcóticos donde opera / vende</label>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '10px', maxHeight: '130px', overflowY: 'auto' }}>
+                                            <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: APPLE_GLASS.green }}>
+                                                <MapPin size={13} />
+                                                <span>Zonas de Narcóticos donde opera / vende</span>
+                                            </label>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.75rem', borderRadius: '12px', maxHeight: '130px', overflowY: 'auto' }}>
                                                 {narcoticsZones.length === 0 ? (
-                                                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>No hay zonas de narcóticos creadas todavía en el mapa.</span>
+                                                    <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>No hay zonas de narcóticos creadas todavía en el mapa.</span>
                                                 ) : (
                                                     narcoticsZones.map(z => {
                                                         const selected = traffickerForm.zone_ids.includes(z.id);
@@ -1974,15 +2208,20 @@ export default function Narcotics() {
                                                                 style={{
                                                                     padding: '4px 10px',
                                                                     borderRadius: '8px',
-                                                                    fontSize: '0.76rem',
-                                                                    fontWeight: 700,
+                                                                    fontSize: '0.75rem',
+                                                                    fontWeight: 600,
                                                                     cursor: 'pointer',
-                                                                    background: selected ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.04)',
-                                                                    border: selected ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
-                                                                    color: selected ? '#a7f3d0' : '#94a3b8'
+                                                                    background: selected ? 'rgba(48, 209, 88, 0.2)' : 'rgba(255,255,255,0.04)',
+                                                                    border: selected ? `1px solid ${APPLE_GLASS.green}` : `1px solid ${APPLE_GLASS.border}`,
+                                                                    color: selected ? '#FFFFFF' : APPLE_GLASS.muted,
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '5px'
                                                                 }}
                                                             >
-                                                                {z.emoji || '📍'} {z.name} {selected ? '✓' : ''}
+                                                                <MapPin size={11} color={selected ? APPLE_GLASS.green : APPLE_GLASS.muted} />
+                                                                <span>{z.name}</span>
+                                                                {selected && <Check size={11} color={APPLE_GLASS.green} />}
                                                             </button>
                                                         );
                                                     })
@@ -1991,17 +2230,23 @@ export default function Narcotics() {
                                         </div>
 
                                         {/* Linked Incidents */}
-                                        <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '12px', padding: '0.9rem', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', gap: '8px', flexWrap: 'wrap' }}>
-                                                <label className="mac-form-label" style={{ margin: 0, color: '#38bdf8' }}>⚡ Incidentes Ligados ({traffickerForm.incident_ids.length})</label>
-                                                <input
-                                                    type="text"
-                                                    className="mac-input"
-                                                    placeholder="🔍 Buscar incidente por título o #..."
-                                                    value={incidentSearchQuery}
-                                                    onChange={e => setIncidentSearchQuery(e.target.value)}
-                                                    style={{ maxWidth: '280px', fontSize: '0.76rem', padding: '0.3rem 0.6rem' }}
-                                                />
+                                        <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '12px', padding: '0.9rem', border: '1px solid rgba(100, 210, 255, 0.22)' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '8px', flexWrap: 'wrap' }}>
+                                                <label className="mac-form-label" style={{ margin: 0, color: APPLE_GLASS.cyan, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                    <Zap size={13} />
+                                                    <span>Incidentes Ligados ({traffickerForm.incident_ids.length})</span>
+                                                </label>
+                                                <div className="mac-input-with-icon" style={{ width: '250px' }}>
+                                                    <span className="mac-input-icon"><Search size={12} /></span>
+                                                    <input
+                                                        type="text"
+                                                        className="mac-form-input has-icon"
+                                                        placeholder="Buscar incidente..."
+                                                        value={incidentSearchQuery}
+                                                        onChange={e => setIncidentSearchQuery(e.target.value)}
+                                                        style={{ fontSize: '0.75rem', padding: '0.32rem 0.6rem 0.32rem 2rem' }}
+                                                    />
+                                                </div>
                                             </div>
                                             <div style={{ maxHeight: '160px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }} className="custom-scrollbar">
                                                 {filteredIncidentsPicker.map(inc => {
@@ -2013,15 +2258,15 @@ export default function Narcotics() {
                                                             onClick={() => toggleIdInTrafficker('incident_ids', incId)}
                                                             style={{
                                                                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
-                                                                padding: '6px 9px', borderRadius: '7px', cursor: 'pointer',
-                                                                background: checked ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.03)',
-                                                                border: checked ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(255,255,255,0.06)',
+                                                                padding: '6px 9px', borderRadius: '8px', cursor: 'pointer',
+                                                                background: checked ? 'rgba(10, 132, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                                                                border: checked ? '1px solid rgba(10, 132, 255, 0.45)' : '1px solid rgba(255,255,255,0.06)',
                                                                 fontSize: '0.78rem'
                                                             }}
                                                         >
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                                                                <input type="checkbox" checked={checked} readOnly style={{ pointerEvents: 'none' }} />
-                                                                <span style={{ fontWeight: 700, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                <input type="checkbox" checked={checked} readOnly style={{ pointerEvents: 'none', accentColor: APPLE_GLASS.blue }} />
+                                                                <span style={{ fontWeight: 600, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                                     {inc.tablet_incident_number || inc.tablet_number ? `[#${inc.tablet_incident_number || inc.tablet_number}] ` : ''}{inc.title}
                                                                 </span>
                                                             </div>
@@ -2029,9 +2274,10 @@ export default function Narcotics() {
                                                                 <button
                                                                     type="button"
                                                                     onClick={(e) => { e.stopPropagation(); navigate(`/incidents?incident_id=${incId}`); }}
-                                                                    style={{ background: 'rgba(56,189,248,0.2)', border: 'none', color: '#7dd3fc', borderRadius: '5px', padding: '2px 7px', fontSize: '0.7rem', cursor: 'pointer', flexShrink: 0 }}
+                                                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'rgba(10,132,255,0.2)', border: 'none', color: APPLE_GLASS.cyan, borderRadius: '6px', padding: '2px 7px', fontSize: '0.7rem', cursor: 'pointer', flexShrink: 0 }}
                                                                 >
-                                                                    Abrir ↗
+                                                                    <span>Abrir</span>
+                                                                    <ExternalLink size={10} />
                                                                 </button>
                                                             )}
                                                         </div>
@@ -2041,17 +2287,23 @@ export default function Narcotics() {
                                         </div>
 
                                         {/* Linked Interrogations */}
-                                        <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '12px', padding: '0.9rem', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', gap: '8px', flexWrap: 'wrap' }}>
-                                                <label className="mac-form-label" style={{ margin: 0, color: '#c084fc' }}>🎙️ Interrogatorios Ligados ({traffickerForm.interrogation_ids.length})</label>
-                                                <input
-                                                    type="text"
-                                                    className="mac-input"
-                                                    placeholder="🔍 Buscar interrogatorio o sujeto..."
-                                                    value={interrogationSearchQuery}
-                                                    onChange={e => setInterrogationSearchQuery(e.target.value)}
-                                                    style={{ maxWidth: '280px', fontSize: '0.76rem', padding: '0.3rem 0.6rem' }}
-                                                />
+                                        <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '12px', padding: '0.9rem', border: '1px solid rgba(191, 90, 242, 0.25)' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '8px', flexWrap: 'wrap' }}>
+                                                <label className="mac-form-label" style={{ margin: 0, color: APPLE_GLASS.purple, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                    <Mic size={13} />
+                                                    <span>Interrogatorios Ligados ({traffickerForm.interrogation_ids.length})</span>
+                                                </label>
+                                                <div className="mac-input-with-icon" style={{ width: '250px' }}>
+                                                    <span className="mac-input-icon"><Search size={12} /></span>
+                                                    <input
+                                                        type="text"
+                                                        className="mac-form-input has-icon"
+                                                        placeholder="Buscar interrogatorio..."
+                                                        value={interrogationSearchQuery}
+                                                        onChange={e => setInterrogationSearchQuery(e.target.value)}
+                                                        style={{ fontSize: '0.75rem', padding: '0.32rem 0.6rem 0.32rem 2rem' }}
+                                                    />
+                                                </div>
                                             </div>
                                             <div style={{ maxHeight: '160px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }} className="custom-scrollbar">
                                                 {filteredInterrogationsPicker.map(it => {
@@ -2062,15 +2314,15 @@ export default function Narcotics() {
                                                             onClick={() => toggleIdInTrafficker('interrogation_ids', it.id)}
                                                             style={{
                                                                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
-                                                                padding: '6px 9px', borderRadius: '7px', cursor: 'pointer',
-                                                                background: checked ? 'rgba(168, 85, 247, 0.18)' : 'rgba(255,255,255,0.03)',
-                                                                border: checked ? '1px solid rgba(168, 85, 247, 0.45)' : '1px solid rgba(255,255,255,0.06)',
+                                                                padding: '6px 9px', borderRadius: '8px', cursor: 'pointer',
+                                                                background: checked ? 'rgba(191, 90, 242, 0.16)' : 'rgba(255,255,255,0.03)',
+                                                                border: checked ? '1px solid rgba(191, 90, 242, 0.45)' : '1px solid rgba(255,255,255,0.06)',
                                                                 fontSize: '0.78rem'
                                                             }}
                                                         >
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                                                                <input type="checkbox" checked={checked} readOnly style={{ pointerEvents: 'none' }} />
-                                                                <span style={{ fontWeight: 700, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                <input type="checkbox" checked={checked} readOnly style={{ pointerEvents: 'none', accentColor: APPLE_GLASS.purple }} />
+                                                                <span style={{ fontWeight: 600, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                                     {it.interrogation_date ? `[${it.interrogation_date}] ` : ''}{it.title} {it.subjects ? `(${it.subjects})` : ''}
                                                                 </span>
                                                             </div>
@@ -2078,9 +2330,10 @@ export default function Narcotics() {
                                                                 <button
                                                                     type="button"
                                                                     onClick={(e) => { e.stopPropagation(); navigate(`/interrogations?id=${it.id}`); }}
-                                                                    style={{ background: 'rgba(168,85,247,0.2)', border: 'none', color: '#e9d5ff', borderRadius: '5px', padding: '2px 7px', fontSize: '0.7rem', cursor: 'pointer', flexShrink: 0 }}
+                                                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'rgba(191,90,242,0.2)', border: 'none', color: '#e9d5ff', borderRadius: '6px', padding: '2px 7px', fontSize: '0.7rem', cursor: 'pointer', flexShrink: 0 }}
                                                                 >
-                                                                    Abrir ↗
+                                                                    <span>Abrir</span>
+                                                                    <ExternalLink size={10} />
                                                                 </button>
                                                             )}
                                                         </div>
@@ -2092,10 +2345,11 @@ export default function Narcotics() {
                                 )}
                             </div>
 
-                            <div className="mac-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '0.9rem 1.25rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div className="mac-modal-actions" style={{ padding: '0.9rem 1.25rem', borderTop: `1px solid ${APPLE_GLASS.border}`, marginTop: 0 }}>
                                 <button type="button" className="mac-btn mac-btn-secondary" onClick={() => setShowTraffickerModal(false)}>Cancelar</button>
-                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingTrafficker} style={{ background: '#9333ea', border: 'none' }}>
-                                    {savingTrafficker ? 'Guardando...' : '💾 Guardar Perfil'}
+                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingTrafficker} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: APPLE_GLASS.blue, border: 'none' }}>
+                                    <Save size={14} />
+                                    <span>{savingTrafficker ? 'Guardando...' : 'Guardar Perfil'}</span>
                                 </button>
                             </div>
                         </form>
@@ -2108,15 +2362,16 @@ export default function Narcotics() {
                ===================================================================== */}
             {showDrugModal && (
                 <div className="mac-modal-overlay" onClick={() => setShowDrugModal(false)} style={{ zIndex: 1200 }}>
-                    <div className="mac-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '820px', width: '96%', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
+                    <div className="mac-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '820px', width: '96%', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: '#141418', borderRadius: '22px' }}>
                         <div className="mac-modal-header">
                             <div className="mac-window-dots">
                                 <span className="mac-window-dot close" onClick={() => setShowDrugModal(false)} />
                                 <span className="mac-window-dot min" />
                                 <span className="mac-window-dot max" />
                             </div>
-                            <span className="mac-modal-title">
-                                {drugForm.id ? `🧪 Ficha de Sustancia: ${drugForm.name}` : '➕ Registrar Nueva Droga / Rastreo'}
+                            <span className="mac-modal-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                                <FlaskConical size={15} color={APPLE_GLASS.green} />
+                                {drugForm.id ? `Ficha de Sustancia: ${drugForm.name}` : 'Registrar Sustancia en Rastreo'}
                             </span>
                             <div style={{ width: 52 }} />
                         </div>
@@ -2126,21 +2381,21 @@ export default function Narcotics() {
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
                                     <div>
                                         <label className="mac-form-label">Nombre de la Droga *</label>
-                                        <input className="mac-input" required value={drugForm.name} onChange={e => setDrugForm({ ...drugForm, name: e.target.value })} placeholder="Ej: Metanfetamina Azul" />
+                                        <input className="mac-form-input" required value={drugForm.name} onChange={e => setDrugForm({ ...drugForm, name: e.target.value })} placeholder="Ej: Metanfetamina Azul" />
                                     </div>
                                     <div>
                                         <label className="mac-form-label">Nombre Callejero / Alias</label>
-                                        <input className="mac-input" value={drugForm.street_name} onChange={e => setDrugForm({ ...drugForm, street_name: e.target.value })} placeholder="Ej: Cristal / Ice" />
+                                        <input className="mac-form-input" value={drugForm.street_name} onChange={e => setDrugForm({ ...drugForm, street_name: e.target.value })} placeholder="Ej: Cristal / Ice" />
                                     </div>
                                     <div>
                                         <label className="mac-form-label">Categoría</label>
-                                        <select className="mac-select" value={drugForm.category} onChange={e => setDrugForm({ ...drugForm, category: e.target.value })}>
+                                        <select className="mac-form-select" value={drugForm.category} onChange={e => setDrugForm({ ...drugForm, category: e.target.value })}>
                                             {DRUG_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                                         </select>
                                     </div>
                                     <div>
                                         <label className="mac-form-label">Nivel de Peligro</label>
-                                        <select className="mac-select" value={drugForm.danger_level} onChange={e => setDrugForm({ ...drugForm, danger_level: e.target.value })}>
+                                        <select className="mac-form-select" value={drugForm.danger_level} onChange={e => setDrugForm({ ...drugForm, danger_level: e.target.value })}>
                                             <option value="Bajo">Bajo</option>
                                             <option value="Medio">Medio</option>
                                             <option value="Alto">Alto</option>
@@ -2150,42 +2405,63 @@ export default function Narcotics() {
                                 </div>
 
                                 {/* Prices & Costs */}
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)', padding: '0.9rem', borderRadius: '12px' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem', background: 'rgba(48, 209, 88, 0.06)', border: '1px solid rgba(48, 209, 88, 0.22)', padding: '0.9rem', borderRadius: '14px' }}>
                                     <div>
-                                        <label className="mac-form-label" style={{ color: '#6ee7b7' }}>💵 Precio de Venta en Calle</label>
-                                        <input className="mac-input" value={drugForm.street_price} onChange={e => setDrugForm({ ...drugForm, street_price: e.target.value })} placeholder="Ej: $120 - $180 / gramo" />
+                                        <label className="mac-form-label" style={{ color: APPLE_GLASS.green, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            <DollarSign size={12} />
+                                            <span>Precio de Venta en Calle</span>
+                                        </label>
+                                        <input className="mac-form-input" value={drugForm.street_price} onChange={e => setDrugForm({ ...drugForm, street_price: e.target.value })} placeholder="Ej: $120 - $180 / gramo" />
                                     </div>
                                     <div>
-                                        <label className="mac-form-label" style={{ color: '#93c5fd' }}>📦 Precio al por Mayor / Fardo</label>
-                                        <input className="mac-input" value={drugForm.wholesale_price} onChange={e => setDrugForm({ ...drugForm, wholesale_price: e.target.value })} placeholder="Ej: $45,000 / kilo" />
+                                        <label className="mac-form-label" style={{ color: APPLE_GLASS.cyan, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            <Package size={12} />
+                                            <span>Precio al por Mayor / Fardo</span>
+                                        </label>
+                                        <input className="mac-form-input" value={drugForm.wholesale_price} onChange={e => setDrugForm({ ...drugForm, wholesale_price: e.target.value })} placeholder="Ej: $45,000 / kilo" />
                                     </div>
                                     <div>
-                                        <label className="mac-form-label" style={{ color: '#fcd34d' }}>🌱 Coste de Cultivo / Elaboración</label>
-                                        <input className="mac-input" value={drugForm.cultivation_cost} onChange={e => setDrugForm({ ...drugForm, cultivation_cost: e.target.value })} placeholder="Ej: $30 semilla + fertilizante" />
+                                        <label className="mac-form-label" style={{ color: APPLE_GLASS.amber, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            <Sprout size={12} />
+                                            <span>Coste de Cultivo / Elaboración</span>
+                                        </label>
+                                        <input className="mac-form-input" value={drugForm.cultivation_cost} onChange={e => setDrugForm({ ...drugForm, cultivation_cost: e.target.value })} placeholder="Ej: $30 semilla + fertilizante" />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label className="mac-form-label">⚗️ Cómo se Cultiva / Elabora (Ingredientes, proceso, tiempos)</label>
-                                    <textarea className="mac-input" rows={3} value={drugForm.cultivation_method} onChange={e => setDrugForm({ ...drugForm, cultivation_method: e.target.value })} placeholder="Describe el cultivo, laboratorio necesario, químicos o precursores utilizados..." />
+                                    <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <FlaskConical size={13} color={APPLE_GLASS.green} />
+                                        <span>Cómo se Cultiva / Elabora (Ingredientes, proceso, tiempos)</span>
+                                    </label>
+                                    <textarea className="mac-form-textarea" rows={3} value={drugForm.cultivation_method} onChange={e => setDrugForm({ ...drugForm, cultivation_method: e.target.value })} placeholder="Describe el cultivo, laboratorio necesario, químicos o precursores utilizados..." />
                                 </div>
 
                                 <div>
-                                    <label className="mac-form-label">🧬 Efectos, Apariencia, Empaquetado y Pureza</label>
-                                    <textarea className="mac-input" rows={2} value={drugForm.effects_notes} onChange={e => setDrugForm({ ...drugForm, effects_notes: e.target.value })} placeholder="Color, textura, tipo de bolsas/sellos, efectos en consumidores..." />
+                                    <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <Activity size={13} color={APPLE_GLASS.cyan} />
+                                        <span>Efectos, Apariencia, Empaquetado y Pureza</span>
+                                    </label>
+                                    <textarea className="mac-form-textarea" rows={2} value={drugForm.effects_notes} onChange={e => setDrugForm({ ...drugForm, effects_notes: e.target.value })} placeholder="Color, textura, tipo de bolsas/sellos, efectos en consumidores..." />
                                 </div>
 
                                 <div>
-                                    <label className="mac-form-label">📝 Información Adicional / Inteligencia General</label>
-                                    <textarea className="mac-input" rows={2} value={drugForm.general_info} onChange={e => setDrugForm({ ...drugForm, general_info: e.target.value })} placeholder="Cualquier dato extra de interés para Narcóticos..." />
+                                    <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <FileText size={13} color={APPLE_GLASS.secondary} />
+                                        <span>Información Adicional / Inteligencia General</span>
+                                    </label>
+                                    <textarea className="mac-form-textarea" rows={2} value={drugForm.general_info} onChange={e => setDrugForm({ ...drugForm, general_info: e.target.value })} placeholder="Cualquier dato extra de interés para Narcóticos..." />
                                 </div>
 
                                 {/* Zones where sold */}
                                 <div>
-                                    <label className="mac-form-label">🗺️ Zonas del Mapa donde se vende esta droga</label>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '10px', maxHeight: '130px', overflowY: 'auto' }}>
+                                    <label className="mac-form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <MapPin size={13} color={APPLE_GLASS.blue} />
+                                        <span>Zonas del Mapa donde se vende esta droga</span>
+                                    </label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.75rem', borderRadius: '12px', maxHeight: '130px', overflowY: 'auto' }}>
                                         {narcoticsZones.length === 0 ? (
-                                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>No hay zonas de narcóticos creadas todavía.</span>
+                                            <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>No hay zonas de narcóticos creadas todavía.</span>
                                         ) : (
                                             narcoticsZones.map(z => {
                                                 const selected = (drugForm.zone_ids || []).includes(z.id);
@@ -2198,13 +2474,16 @@ export default function Narcotics() {
                                                             zone_ids: selected ? prev.zone_ids.filter(id => id !== z.id) : [...prev.zone_ids, z.id]
                                                         }))}
                                                         style={{
-                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
-                                                            background: selected ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255,255,255,0.04)',
-                                                            border: selected ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                                                            color: selected ? '#e0f2fe' : '#94a3b8'
+                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                                                            background: selected ? 'rgba(10, 132, 255, 0.22)' : 'rgba(255,255,255,0.04)',
+                                                            border: selected ? `1px solid ${APPLE_GLASS.blue}` : `1px solid ${APPLE_GLASS.border}`,
+                                                            color: selected ? '#FFFFFF' : APPLE_GLASS.muted,
+                                                            display: 'inline-flex', alignItems: 'center', gap: '5px'
                                                         }}
                                                     >
-                                                        {z.emoji || '📍'} {z.name} {selected ? '✓' : ''}
+                                                        <MapPin size={11} color={selected ? APPLE_GLASS.cyan : APPLE_GLASS.muted} />
+                                                        <span>{z.name}</span>
+                                                        {selected && <Check size={11} color={APPLE_GLASS.cyan} />}
                                                     </button>
                                                 );
                                             })
@@ -2215,23 +2494,27 @@ export default function Narcotics() {
                                 {/* Photos Gallery */}
                                 <div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                        <label className="mac-form-label" style={{ margin: 0 }}>📷 Fotos / Evidencias de la Sustancia</label>
-                                        <label style={{ fontSize: '0.76rem', color: '#34d399', fontWeight: 800, cursor: 'pointer' }}>
-                                            + Subir Fotos
+                                        <label className="mac-form-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                            <Camera size={13} color={APPLE_GLASS.green} />
+                                            <span>Fotos y Evidencias de la Sustancia</span>
+                                        </label>
+                                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: APPLE_GLASS.green, fontWeight: 600, cursor: 'pointer' }}>
+                                            <Plus size={12} />
+                                            <span>Subir Fotos</span>
                                             <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => handleUploadDrugPhoto(e.target.files)} />
                                         </label>
                                     </div>
                                     {drugForm.photos.length > 0 && (
                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                             {drugForm.photos.map((url, idx) => (
-                                                <div key={idx} style={{ position: 'relative', width: '88px', height: '88px', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.15)' }}>
+                                                <div key={idx} style={{ position: 'relative', width: '88px', height: '88px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${APPLE_GLASS.borderStrong}` }}>
                                                     <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(url)} />
                                                     <button
                                                         type="button"
                                                         onClick={() => setDrugForm(prev => ({ ...prev, photos: prev.photos.filter((_, i) => i !== idx) }))}
-                                                        style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(0,0,0,0.75)', color: '#f87171', border: 'none', borderRadius: '4px', fontSize: '0.65rem', cursor: 'pointer', padding: '1px 4px' }}
+                                                        style={{ position: 'absolute', top: '3px', right: '3px', background: 'rgba(0,0,0,0.75)', color: APPLE_GLASS.red, border: 'none', borderRadius: '50%', width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                                                     >
-                                                        ✕
+                                                        <X size={11} />
                                                     </button>
                                                 </div>
                                             ))}
@@ -2240,10 +2523,11 @@ export default function Narcotics() {
                                 </div>
                             </div>
 
-                            <div className="mac-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '0.9rem 1.25rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div className="mac-modal-actions" style={{ padding: '0.9rem 1.25rem', borderTop: `1px solid ${APPLE_GLASS.border}`, marginTop: 0 }}>
                                 <button type="button" className="mac-btn mac-btn-secondary" onClick={() => setShowDrugModal(false)}>Cancelar</button>
-                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingDrug} style={{ background: '#059669', border: 'none' }}>
-                                    {savingDrug ? 'Guardando...' : '💾 Guardar Sustancia'}
+                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingDrug} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#248A3D', border: 'none' }}>
+                                    <Save size={14} />
+                                    <span>{savingDrug ? 'Guardando...' : 'Guardar Sustancia'}</span>
                                 </button>
                             </div>
                         </form>
@@ -2256,55 +2540,60 @@ export default function Narcotics() {
                ===================================================================== */}
             {showZoneModal && (
                 <div className="mac-modal-overlay" onClick={() => setShowZoneModal(false)} style={{ zIndex: 1300 }}>
-                    <div className="mac-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '640px', width: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+                    <div className="mac-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '640px', width: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column', background: '#141418', borderRadius: '22px' }}>
                         <div className="mac-modal-header">
                             <div className="mac-window-dots">
                                 <span className="mac-window-dot close" onClick={() => setShowZoneModal(false)} />
                                 <span className="mac-window-dot min" />
                                 <span className="mac-window-dot max" />
                             </div>
-                            <span className="mac-modal-title">
-                                {editingZoneId ? '💊 Editar Zona y Enlaces de Narcóticos' : '➕ Nueva Zona de Narcóticos (Gang Unit)'}
+                            <span className="mac-modal-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <MapPin size={15} color={APPLE_GLASS.green} />
+                                {editingZoneId ? 'Editar Zona y Enlaces de Narcóticos' : 'Nueva Zona de Narcóticos (Gang Unit)'}
                             </span>
                             <div style={{ width: 52 }} />
                         </div>
 
                         <form onSubmit={handleSaveZoneModal} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
                             <div className="mac-modal-body custom-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                                <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '0.6rem' }}>
-                                    <div>
-                                        <label className="mac-form-label">Nombre de la Zona *</label>
-                                        <input className="mac-input" required disabled={!isGU && Boolean(editingZoneId)} value={zoneForm.name} onChange={e => setZoneForm({ ...zoneForm, name: e.target.value })} placeholder="Ej: Punto de Venta Vespucci Beach" />
-                                    </div>
-                                    <div>
-                                        <label className="mac-form-label">Icono</label>
-                                        <input className="mac-input" disabled={!isGU && Boolean(editingZoneId)} value={zoneForm.emoji} onChange={e => setZoneForm({ ...zoneForm, emoji: e.target.value })} style={{ textAlign: 'center' }} />
-                                    </div>
+                                <div>
+                                    <label className="mac-form-label">Nombre de la Zona *</label>
+                                    <input className="mac-form-input" required disabled={!isGU && Boolean(editingZoneId)} value={zoneForm.name} onChange={e => setZoneForm({ ...zoneForm, name: e.target.value })} placeholder="Ej: Punto de Venta Vespucci Beach" />
                                 </div>
 
                                 {isGU && (
                                     <>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                                            {NARCOTICS_EMOJIS.map(em => (
-                                                <button key={em} type="button" onClick={() => setZoneForm({ ...zoneForm, emoji: em })} style={{ padding: '4px 8px', borderRadius: '6px', background: zoneForm.emoji === em ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.05)', border: zoneForm.emoji === em ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}>
-                                                    {em}
-                                                </button>
-                                            ))}
-                                            <div style={{ display: 'flex', gap: '4px', marginLeft: 'auto', alignItems: 'center' }}>
-                                                {ZONE_COLOR_PRESETS.map(hex => (
-                                                    <button key={hex} type="button" onClick={() => setZoneForm({ ...zoneForm, color: hex })} style={{ width: '20px', height: '20px', borderRadius: '50%', background: hex, border: zoneForm.color === hex ? '2px solid #fff' : 'none', cursor: 'pointer' }} />
+                                        <div>
+                                            <label className="mac-form-label">Color del Perímetro</label>
+                                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                                {ZONE_COLOR_PRESETS.map(c => (
+                                                    <button
+                                                        key={c.hex}
+                                                        type="button"
+                                                        onClick={() => setZoneForm({ ...zoneForm, color: c.hex })}
+                                                        style={{
+                                                            display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                                                            background: zoneForm.color === c.hex ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)',
+                                                            border: zoneForm.color === c.hex ? `1px solid ${c.hex}` : `1px solid ${APPLE_GLASS.border}`,
+                                                            color: '#FFFFFF'
+                                                        }}
+                                                    >
+                                                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: c.hex }} />
+                                                        <span>{c.name}</span>
+                                                    </button>
                                                 ))}
                                             </div>
                                         </div>
 
                                         <div>
                                             <label className="mac-form-label">Descripción / Notas</label>
-                                            <textarea className="mac-input" rows={2} value={zoneForm.description} onChange={e => setZoneForm({ ...zoneForm, description: e.target.value })} placeholder="Horarios, vendedores habituales, vigilantes..." />
+                                            <textarea className="mac-form-textarea" rows={2} value={zoneForm.description} onChange={e => setZoneForm({ ...zoneForm, description: e.target.value })} placeholder="Horarios, vendedores habituales, vigilantes..." />
                                         </div>
 
                                         <div>
                                             <label className="mac-form-label">Banda que controla la zona (Opcional)</label>
-                                            <select className="mac-select" value={zoneForm.gang_id} onChange={e => setZoneForm({ ...zoneForm, gang_id: e.target.value })}>
+                                            <select className="mac-form-select" value={zoneForm.gang_id} onChange={e => setZoneForm({ ...zoneForm, gang_id: e.target.value })}>
                                                 <option value="">-- Ninguna --</option>
                                                 {gangs.map(g => <option key={g.id || g.gang_id} value={g.id || g.gang_id}>{g.name}</option>)}
                                             </select>
@@ -2314,10 +2603,13 @@ export default function Narcotics() {
 
                                 {/* Link Drugs */}
                                 <div>
-                                    <label className="mac-form-label" style={{ color: '#6ee7b7' }}>💊 Drogas que se venden en esta zona</label>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.25)', padding: '0.7rem', borderRadius: '10px', maxHeight: '130px', overflowY: 'auto' }}>
+                                    <label className="mac-form-label" style={{ color: APPLE_GLASS.green, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <FlaskConical size={12} />
+                                        <span>Drogas que se venden en esta zona</span>
+                                    </label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.7rem', borderRadius: '12px', maxHeight: '130px', overflowY: 'auto' }}>
                                         {drugs.length === 0 ? (
-                                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registra drogas en la pestaña "Rastreo de Drogas" primero.</span>
+                                            <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>Registra drogas en la pestaña "Rastreo de Drogas" primero.</span>
                                         ) : (
                                             drugs.map(d => {
                                                 const sel = zoneForm.drug_ids.includes(d.id);
@@ -2327,13 +2619,16 @@ export default function Narcotics() {
                                                         type="button"
                                                         onClick={() => setZoneForm(prev => ({ ...prev, drug_ids: sel ? prev.drug_ids.filter(x => x !== d.id) : [...prev.drug_ids, d.id] }))}
                                                         style={{
-                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
-                                                            background: sel ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.04)',
-                                                            border: sel ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
-                                                            color: sel ? '#a7f3d0' : '#94a3b8'
+                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                                                            background: sel ? 'rgba(48, 209, 88, 0.2)' : 'rgba(255,255,255,0.04)',
+                                                            border: sel ? `1px solid ${APPLE_GLASS.green}` : `1px solid ${APPLE_GLASS.border}`,
+                                                            color: sel ? '#FFFFFF' : APPLE_GLASS.muted,
+                                                            display: 'inline-flex', alignItems: 'center', gap: '5px'
                                                         }}
                                                     >
-                                                        💊 {d.name} {sel ? '✓' : ''}
+                                                        <FlaskConical size={11} color={sel ? APPLE_GLASS.green : APPLE_GLASS.muted} />
+                                                        <span>{d.name}</span>
+                                                        {sel && <Check size={11} color={APPLE_GLASS.green} />}
                                                     </button>
                                                 );
                                             })
@@ -2343,10 +2638,13 @@ export default function Narcotics() {
 
                                 {/* Link Traffickers */}
                                 <div>
-                                    <label className="mac-form-label" style={{ color: '#d8b4fe' }}>🕶️ Narcotraficantes que operan / venden aquí</label>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.25)', padding: '0.7rem', borderRadius: '10px', maxHeight: '140px', overflowY: 'auto' }}>
+                                    <label className="mac-form-label" style={{ color: APPLE_GLASS.purple, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                        <Users size={12} />
+                                        <span>Narcotraficantes que operan / venden aquí</span>
+                                    </label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.7rem', borderRadius: '12px', maxHeight: '140px', overflowY: 'auto' }}>
                                         {traffickers.length === 0 ? (
-                                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registra narcotraficantes en la pestaña de Perfiles primero.</span>
+                                            <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>Registra narcotraficantes en la pestaña de Perfiles primero.</span>
                                         ) : (
                                             traffickers.map(t => {
                                                 const sel = zoneForm.trafficker_ids.includes(t.id);
@@ -2356,13 +2654,16 @@ export default function Narcotics() {
                                                         type="button"
                                                         onClick={() => setZoneForm(prev => ({ ...prev, trafficker_ids: sel ? prev.trafficker_ids.filter(x => x !== t.id) : [...prev.trafficker_ids, t.id] }))}
                                                         style={{
-                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
-                                                            background: sel ? 'rgba(168, 85, 247, 0.25)' : 'rgba(255,255,255,0.04)',
-                                                            border: sel ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.1)',
-                                                            color: sel ? '#e9d5ff' : '#94a3b8'
+                                                            padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                                                            background: sel ? 'rgba(191, 90, 242, 0.2)' : 'rgba(255,255,255,0.04)',
+                                                            border: sel ? `1px solid ${APPLE_GLASS.purple}` : `1px solid ${APPLE_GLASS.border}`,
+                                                            color: sel ? '#FFFFFF' : APPLE_GLASS.muted,
+                                                            display: 'inline-flex', alignItems: 'center', gap: '5px'
                                                         }}
                                                     >
-                                                        🕶️ {t.full_name}{t.alias ? ` "${t.alias}"` : ''} {sel ? '✓' : ''}
+                                                        <User size={11} color={sel ? APPLE_GLASS.purple : APPLE_GLASS.muted} />
+                                                        <span>{t.full_name}{t.alias ? ` "${t.alias}"` : ''}</span>
+                                                        {sel && <Check size={11} color={APPLE_GLASS.purple} />}
                                                     </button>
                                                 );
                                             })
@@ -2371,10 +2672,11 @@ export default function Narcotics() {
                                 </div>
                             </div>
 
-                            <div className="mac-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '0.9rem 1.15rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div className="mac-modal-actions" style={{ padding: '0.9rem 1.15rem', borderTop: `1px solid ${APPLE_GLASS.border}`, marginTop: 0 }}>
                                 <button type="button" className="mac-btn mac-btn-secondary" onClick={() => setShowZoneModal(false)}>Cancelar</button>
-                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingZone} style={{ background: '#059669', border: 'none' }}>
-                                    {savingZone ? 'Guardando...' : '💾 Guardar Zona'}
+                                <button type="submit" className="mac-btn mac-btn-primary" disabled={savingZone} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#248A3D', border: 'none' }}>
+                                    <Save size={14} />
+                                    <span>{savingZone ? 'Guardando...' : 'Guardar Zona'}</span>
                                 </button>
                             </div>
                         </form>
@@ -2387,11 +2689,12 @@ export default function Narcotics() {
                 <div
                     onClick={() => setLightboxUrl(null)}
                     style={{
-                        position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,0.88)',
+                        position: 'fixed', inset: 0, zIndex: 999999, background: 'rgba(0,0,0,0.88)',
+                        backdropFilter: 'blur(14px)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', cursor: 'zoom-out'
                     }}
                 >
-                    <img src={lightboxUrl} alt="Vista ampliada" style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: '12px', boxShadow: '0 25px 60px rgba(0,0,0,0.8)' }} />
+                    <img src={lightboxUrl} alt="Vista ampliada" style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: '14px', boxShadow: '0 25px 60px rgba(0,0,0,0.8)' }} />
                 </div>
             )}
         </div>

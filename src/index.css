@@ -6180,6 +6180,112 @@ body.theme-azul .mac-doc-tab.active {
   }
 }
 
+.narcotics-page {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+.narcotics-command-header {
+  background: radial-gradient(ellipse at 0% 0%, rgba(10, 132, 255, 0.12), transparent 52%), rgba(28, 28, 32, 0.78) !important;
+  border-radius: 20px !important;
+}
+
+.narcotics-page .mac-doc-tabs {
+  gap: 0.2rem;
+  padding: 0.28rem;
+  border-radius: 13px;
+  background: rgba(18, 18, 20, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.narcotics-page .mac-doc-tab {
+  border-radius: 10px;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.narcotics-page .mac-doc-tab.active {
+  background: rgba(10, 132, 255, 0.2);
+  border-color: rgba(10, 132, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 900px) {
+  .narcotics-command-header {
+    align-items: flex-start !important;
+  }
+
+  .narcotics-kpis {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .narcotics-zone-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .narcotics-map-panel {
+    height: 58vh;
+    min-height: 380px;
+  }
+
+  .narcotics-zone-directory {
+    max-height: 430px;
+  }
+}
+
+@media (max-width: 640px) {
+  .narcotics-page {
+    padding: 1rem 0.75rem !important;
+  }
+
+  .narcotics-command-header {
+    padding: 1rem !important;
+    gap: 1rem !important;
+  }
+
+  .narcotics-toolbar {
+    align-items: stretch !important;
+  }
+
+  .narcotics-toolbar > .mac-doc-tabs {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .narcotics-page .mac-doc-tab {
+    padding: 0.55rem 0.7rem;
+    font-size: 0.77rem;
+  }
+
+  .narcotics-trafficker-grid,
+  .narcotics-drug-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important;
+    gap: 0.75rem !important;
+  }
+
+  .narcotics-map-panel {
+    height: 52vh;
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 460px) {
+  .narcotics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .narcotics-kpis > div:nth-child(odd) {
+    border-left: 0 !important;
+  }
+
+  .narcotics-kpis > div:nth-child(n + 3) {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+}
+
 /* ==========================================
    macOS Modal Overlay & Cards
    ========================================== */
