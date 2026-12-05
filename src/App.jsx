@@ -42,6 +42,7 @@ import DOJLicenseProfile from './pages/DOJLicenseProfile';
 import OrderArchive from './pages/OrderArchive'; // Import
 import Admin from './pages/Admin'; // New Admin page
 import Ballistics from './pages/Ballistics';
+import Narcotics from './pages/Narcotics';
 import Coordination from './pages/Coordination';
 import SEB from './pages/SEB';
 import AirSupport from './pages/AirSupport';
@@ -123,6 +124,8 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/admin" element={<Admin />} /> {/* Admin Route */}
             <Route path="/ballistics" element={<Ballistics />} />
+            <Route path="/narcotics" element={<Narcotics />} />
+            <Route path="/narcoticos" element={<Navigate to="/narcotics" replace />} />
             <Route path="/coordination" element={<Coordination />} />
             <Route path="/comandancia" element={<Comandancia />} />
           </Route>

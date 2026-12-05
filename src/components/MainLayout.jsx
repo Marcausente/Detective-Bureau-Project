@@ -92,6 +92,14 @@ const getNavIcon = (path) => {
                     <line x1="12" y1="22" x2="12" y2="18" />
                 </svg>
             );
+        case '/narcotics':
+            return (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 3h6" />
+                    <path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3" />
+                    <path d="M7.5 14h9" />
+                </svg>
+            );
         case '/personnel':
             return (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -177,6 +185,7 @@ const getShortLabel = (path, fullName, branding = {}, isLSSD = false) => {
         case '/warrants': return branding?.orders_nav_label || 'Órdenes';
         case '/interrogations': return 'Interrogatorios';
         case '/ballistics': return 'Balística';
+        case '/narcotics': return 'Narcóticos';
         case '/personnel': return 'Personal';
         case '/training': return branding?.training_nav_label || 'Formación';
         case '/internal-affairs': return branding?.ia_nav_label || 'Asuntos Internos';
@@ -440,7 +449,8 @@ function MainLayout() {
             '/complaints',
             '/crimemap',
             '/interrogations',
-            '/ballistics'
+            '/ballistics',
+            '/narcotics'
         ];
 
         if (dbPaths.some(p => pathname === p || pathname.startsWith(p + '/'))) {
@@ -495,6 +505,7 @@ function MainLayout() {
         { name: t('crimeMap'), path: '/crimemap' },
         { name: t('interrogations'), path: '/interrogations' },
         { name: t('ballistics'), path: '/ballistics' },
+        { name: t('narcotics') || 'Narcóticos', path: '/narcotics' },
         { name: branding?.orders_nav_label || t('judicialOrders'), path: '/warrants' },
         { name: branding?.training_nav_label || t('trainingProgram'), path: '/training' },
         { name: t('personnel'), path: '/personnel' },

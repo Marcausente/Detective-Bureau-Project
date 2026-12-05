@@ -5,6 +5,11 @@ import { supabase } from '../supabaseClient';
 import GTAVMap from '../assets/GTAV-HD-MAP-satellite.jpg';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
+import {
+    fetchNarcoticsDrugs,
+    fetchNarcoticsTraffickers,
+    saveNarcoticsZoneLinks
+} from '../services/narcoticsService';
 import '../doc_styles.css';
 
 // Fix default Leaflet icons
@@ -65,7 +70,8 @@ export default function CrimeMap() {
         color: '#ef4444',
         is_gang_zone: false,
         emoji: '',
-        is_surveillance: false
+        is_surveillance: false,
+        is_narcotics_zone: false
     });
     const [showModal, setShowModal] = useState(false);
     const [editingZoneId, setEditingZoneId] = useState(null);
@@ -74,9 +80,13 @@ export default function CrimeMap() {
     const [gangs, setGangs] = useState([]);
     const [cases, setCases] = useState([]);
     const [incidents, setIncidents] = useState([]);
+    const [narcoticsDrugs, setNarcoticsDrugs] = useState([]);
+    const [narcoticsTraffickers, setNarcoticsTraffickers] = useState([]);
     const [selectedGang, setSelectedGang] = useState('');
     const [selectedCase, setSelectedCase] = useState('');
     const [selectedIncident, setSelectedIncident] = useState('');
+    const [selectedTraffickers, setSelectedTraffickers] = useState([]);
+    const [selectedDrugs, setSelectedDrugs] = useState([]);
 
     // Refs for closures
     const modeRef = useRef(mode);
@@ -170,6 +180,15 @@ export default function CrimeMap() {
                         if (ALLOWED_ROLES.includes(roleLower) || roleLower.includes('detective')) {
                             isUserRoleAuthorized = true;
                         }
+                        const divs = Array.isArray(userData.divisions) ? userData.divisions : [];
+                        const subs = Array.isArray(userData.subdivisions) ? userData.subdivisions : [];
+                        if (
+                            divs.includes('Gang Unit') ||
+                            subs.includes('Gang Unit') ||
+                            ['administrador', 'superadmin', 'comisionado', 'coordinador', 'coordinacion', 'coordinación'].includes(roleLower)
+                        ) {
+                            setIsGU(true);
+                        }
                     }
                 }
             } catch (userErr) {
@@ -190,7 +209,7 @@ export default function CrimeMap() {
 
             try {
                 const { data: guData } = await supabase.rpc('auth_is_gang_unit_member');
-                setIsGU(!!guData);
+                if (guData) setIsGU(true);
             } catch (e) {
                 console.warn('RPC auth_is_gang_unit_member warning:', e);
             }
@@ -228,6 +247,13 @@ export default function CrimeMap() {
 
             const { data: incidentsData } = await supabase.rpc('get_incidents_v2');
             if (incidentsData) setIncidents(incidentsData);
+
+            const [drugsRes, traffickersRes] = await Promise.allSettled([
+                fetchNarcoticsDrugs(),
+                fetchNarcoticsTraffickers()
+            ]);
+            if (drugsRes.status === 'fulfilled') setNarcoticsDrugs(drugsRes.value || []);
+            if (traffickersRes.status === 'fulfilled') setNarcoticsTraffickers(traffickersRes.value || []);
         } catch (e) {
             console.error('Error fetching dropdowns:', e);
         }
@@ -281,9 +307,16 @@ export default function CrimeMap() {
 
             const gangBadge = zone.is_gang_zone ? `<span class="tactical-badge gang">🚨 BANDA PÚBLICA</span>` : '';
             const survBadge = zone.is_surveillance ? `<span class="tactical-badge surveillance">📡 VIGILANCIA</span>` : '';
+            const narcBadge = zone.is_narcotics_zone ? `<span class="tactical-badge" style="background:rgba(16,185,129,0.22);border:1px solid rgba(16,185,129,0.5);color:#34d399;">💊 NARCÓTICOS</span>` : '';
             const caseBadge = zone.case_name ? `<span class="tactical-badge case">📁 ${zone.case_name}</span>` : '';
             const incidentBadge = zone.incident_name ? `<span class="tactical-badge incident">⚡ ${zone.incident_name}</span>` : '';
             const gangNameBadge = zone.gang_name ? `<span class="tactical-badge gang-name">🏴 ${zone.gang_name}</span>` : '';
+            const narcDrugsBadges = Array.isArray(zone.narcotics_drugs)
+                ? zone.narcotics_drugs.map(d => `<span class="tactical-badge" style="background:rgba(6,182,212,0.2);border:1px solid rgba(6,182,212,0.45);color:#67e8f9;">🧪 ${d.name}</span>`).join('')
+                : '';
+            const narcTraffBadges = Array.isArray(zone.narcotics_traffickers)
+                ? zone.narcotics_traffickers.map(tr => `<span class="tactical-badge" style="background:rgba(168,85,247,0.22);border:1px solid rgba(168,85,247,0.5);color:#d8b4fe;">🕶️ ${tr.alias || tr.full_name}</span>`).join('')
+                : '';
 
             popupContent.innerHTML = `
                 <div class="tactical-popup-header" style="border-left: 4px solid ${color};">
@@ -294,9 +327,12 @@ export default function CrimeMap() {
                     <div class="tactical-badge-group">
                         ${gangBadge}
                         ${survBadge}
+                        ${narcBadge}
                         ${gangNameBadge}
                         ${caseBadge}
                         ${incidentBadge}
+                        ${narcDrugsBadges}
+                        ${narcTraffBadges}
                     </div>
                 </div>
                 ${zone.description ? `<p class="tactical-popup-desc">${zone.description}</p>` : ''}
@@ -427,6 +463,7 @@ export default function CrimeMap() {
 
             if (filterType === 'gang') return z.is_gang_zone || !!z.gang_name;
             if (filterType === 'surveillance') return z.is_surveillance;
+            if (filterType === 'narcotics') return z.is_narcotics_zone || (z.narcotics_drugs?.length > 0) || (z.narcotics_traffickers?.length > 0);
             if (filterType === 'public') return z.is_gang_zone;
             if (filterType === 'cases') return !!z.case_name || !!z.incident_name;
             return true;
@@ -460,11 +497,14 @@ export default function CrimeMap() {
             color: '#ef4444',
             is_gang_zone: false,
             emoji: '⚠️',
-            is_surveillance: false
+            is_surveillance: false,
+            is_narcotics_zone: false
         });
         setSelectedGang('');
         setSelectedCase('');
         setSelectedIncident('');
+        setSelectedTraffickers([]);
+        setSelectedDrugs([]);
         setShowModal(true);
     };
 
@@ -476,11 +516,14 @@ export default function CrimeMap() {
             color: zone.color || '#ef4444',
             is_gang_zone: !!zone.is_gang_zone,
             emoji: zone.emoji || '',
-            is_surveillance: !!zone.is_surveillance
+            is_surveillance: !!zone.is_surveillance,
+            is_narcotics_zone: !!zone.is_narcotics_zone
         });
         setSelectedGang(zone.gang_id || '');
         setSelectedCase(zone.case_id || '');
         setSelectedIncident(zone.incident_id || '');
+        setSelectedTraffickers(Array.isArray(zone.narcotics_traffickers) ? zone.narcotics_traffickers.map(t => t.id) : []);
+        setSelectedDrugs(Array.isArray(zone.narcotics_drugs) ? zone.narcotics_drugs.map(d => d.id) : []);
         setShowModal(true);
     };
 
@@ -510,6 +553,7 @@ export default function CrimeMap() {
     const handleSaveZoneModal = async (e) => {
         e.preventDefault();
         try {
+            let targetZoneId = editingZoneId;
             if (editingZoneId) {
                 // Update
                 let updated = false;
@@ -522,6 +566,7 @@ export default function CrimeMap() {
                         p_is_gang_zone: tempZoneData.is_gang_zone,
                         p_emoji: tempZoneData.emoji,
                         p_is_surveillance: tempZoneData.is_surveillance,
+                        p_is_narcotics_zone: tempZoneData.is_narcotics_zone,
                         p_gang_id: selectedGang || null,
                         p_case_id: selectedCase || null,
                         p_incident_id: selectedIncident || null
@@ -541,6 +586,7 @@ export default function CrimeMap() {
                             is_gang_zone: tempZoneData.is_gang_zone,
                             emoji: tempZoneData.emoji,
                             is_surveillance: tempZoneData.is_surveillance,
+                            is_narcotics_zone: tempZoneData.is_narcotics_zone,
                             gang_id: selectedGang || null,
                             case_id: selectedCase || null,
                             incident_id: selectedIncident || null
@@ -552,7 +598,7 @@ export default function CrimeMap() {
                 // Create
                 let created = false;
                 try {
-                    const { error } = await supabase.rpc('create_map_zone', {
+                    const { data: createdId, error } = await supabase.rpc('create_map_zone', {
                         p_name: tempZoneData.name,
                         p_description: tempZoneData.description,
                         p_color: tempZoneData.color,
@@ -561,18 +607,22 @@ export default function CrimeMap() {
                         p_is_gang_zone: tempZoneData.is_gang_zone,
                         p_emoji: tempZoneData.emoji,
                         p_is_surveillance: tempZoneData.is_surveillance,
+                        p_is_narcotics_zone: tempZoneData.is_narcotics_zone,
                         p_gang_id: selectedGang || null,
                         p_case_id: selectedCase || null,
                         p_incident_id: selectedIncident || null
                     });
-                    if (!error) created = true;
+                    if (!error) {
+                        created = true;
+                        targetZoneId = createdId;
+                    }
                 } catch (rpcErr) {
                     console.warn('create_map_zone RPC error, trying direct table insert:', rpcErr);
                 }
 
                 if (!created) {
                     const { data: { user } } = await supabase.auth.getUser();
-                    const { error: insErr } = await supabase
+                    const { data: insData, error: insErr } = await supabase
                         .from('map_zones')
                         .insert({
                             name: tempZoneData.name,
@@ -583,13 +633,21 @@ export default function CrimeMap() {
                             is_gang_zone: tempZoneData.is_gang_zone,
                             emoji: tempZoneData.emoji,
                             is_surveillance: tempZoneData.is_surveillance,
+                            is_narcotics_zone: tempZoneData.is_narcotics_zone,
                             gang_id: selectedGang || null,
                             case_id: selectedCase || null,
                             incident_id: selectedIncident || null,
                             created_by: user?.id || null
-                        });
+                        })
+                        .select('id')
+                        .single();
                     if (insErr) throw insErr;
+                    targetZoneId = insData?.id;
                 }
+            }
+
+            if (targetZoneId && (tempZoneData.is_narcotics_zone || selectedTraffickers.length > 0 || selectedDrugs.length > 0)) {
+                await saveNarcoticsZoneLinks(targetZoneId, selectedTraffickers, selectedDrugs);
             }
 
             setShowModal(false);
@@ -779,6 +837,7 @@ export default function CrimeMap() {
                                 {[
                                     { id: 'all', label: 'Todas' },
                                     { id: 'gang', label: 'Bandas' },
+                                    { id: 'narcotics', label: '💊 Narcóticos' },
                                     { id: 'surveillance', label: 'Vigilancia' },
                                     { id: 'public', label: 'Públicas' },
                                     { id: 'cases', label: 'Casos/Inc.' }
@@ -895,6 +954,11 @@ export default function CrimeMap() {
                                                     {zone.is_surveillance && (
                                                         <span className="tactical-badge surveillance">
                                                             VIGILANCIA
+                                                        </span>
+                                                    )}
+                                                    {zone.is_narcotics_zone && (
+                                                        <span className="tactical-badge" style={{ background: 'rgba(16, 185, 129, 0.2)', border: '1px solid rgba(16, 185, 129, 0.45)', color: '#34d399' }}>
+                                                            💊 NARCÓTICOS
                                                         </span>
                                                     )}
                                                     {zone.gang_name && (
@@ -1162,7 +1226,86 @@ export default function CrimeMap() {
                                         <p style={{ margin: '2px 0 0 0', fontSize: '0.68rem', color: '#94a3b8' }}>Perímetro discontinuo encubierto</p>
                                     </div>
                                 </label>
+
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: isGU ? 'pointer' : 'not-allowed', gridColumn: '1 / -1', opacity: isGU ? 1 : 0.65 }}>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isGU}
+                                        checked={tempZoneData.is_narcotics_zone}
+                                        onChange={(e) => setTempZoneData({ ...tempZoneData, is_narcotics_zone: e.target.checked })}
+                                        style={{ width: '16px', height: '16px', cursor: isGU ? 'pointer' : 'not-allowed', accentColor: '#10b981' }}
+                                    />
+                                    <div>
+                                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#6ee7b7' }}>
+                                            💊 Zona de Narcóticos {!isGU && '(Requiere Gang Unit)'}
+                                        </span>
+                                        <p style={{ margin: '2px 0 0 0', fontSize: '0.68rem', color: '#94a3b8' }}>
+                                            Permite vincular tipos de droga que se venden aquí y los narcotraficantes que operan en la zona
+                                        </p>
+                                    </div>
+                                </label>
                             </div>
+
+                            {/* Narcotics Linking (Drugs & Traffickers) */}
+                            {tempZoneData.is_narcotics_zone && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px', background: 'rgba(16, 185, 129, 0.08)', borderRadius: '10px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                                    <div>
+                                        <label className="mac-form-label" style={{ color: '#6ee7b7', marginBottom: '6px' }}>💊 Drogas vendidas en esta zona</label>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', maxHeight: '100px', overflowY: 'auto' }}>
+                                            {narcoticsDrugs.length === 0 ? (
+                                                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Sin drogas registradas en Narcóticos.</span>
+                                            ) : (
+                                                narcoticsDrugs.map(d => {
+                                                    const sel = selectedDrugs.includes(d.id);
+                                                    return (
+                                                        <button
+                                                            key={d.id}
+                                                            type="button"
+                                                            onClick={() => setSelectedDrugs(prev => sel ? prev.filter(x => x !== d.id) : [...prev, d.id])}
+                                                            style={{
+                                                                padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer',
+                                                                background: sel ? 'rgba(16, 185, 129, 0.3)' : 'rgba(0,0,0,0.35)',
+                                                                border: sel ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
+                                                                color: sel ? '#fff' : '#94a3b8'
+                                                            }}
+                                                        >
+                                                            💊 {d.name} {sel ? '✓' : ''}
+                                                        </button>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="mac-form-label" style={{ color: '#d8b4fe', marginBottom: '6px' }}>🕶️ Narcotraficantes asociados a esta zona</label>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', maxHeight: '100px', overflowY: 'auto' }}>
+                                            {narcoticsTraffickers.length === 0 ? (
+                                                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Sin narcotraficantes registrados en Narcóticos.</span>
+                                            ) : (
+                                                narcoticsTraffickers.map(tr => {
+                                                    const sel = selectedTraffickers.includes(tr.id);
+                                                    return (
+                                                        <button
+                                                            key={tr.id}
+                                                            type="button"
+                                                            onClick={() => setSelectedTraffickers(prev => sel ? prev.filter(x => x !== tr.id) : [...prev, tr.id])}
+                                                            style={{
+                                                                padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer',
+                                                                background: sel ? 'rgba(168, 85, 247, 0.3)' : 'rgba(0,0,0,0.35)',
+                                                                border: sel ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.1)',
+                                                                color: sel ? '#fff' : '#94a3b8'
+                                                            }}
+                                                        >
+                                                            🕶️ {tr.full_name}{tr.alias ? ` "${tr.alias}"` : ''} {sel ? '✓' : ''}
+                                                        </button>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Action Buttons */}
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', marginTop: '6px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>

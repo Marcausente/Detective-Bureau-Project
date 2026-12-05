@@ -12,6 +12,10 @@ import {
     moveInterrogationsToWipeFolder,
     getInterrogationsWipeFoldersStats
 } from '../services/interrogationsWipeService';
+import {
+    fetchInterrogationTraffickersMap,
+    saveInterrogationTraffickers
+} from '../services/narcoticsService';
 import '../index.css';
 
 function Interrogations() {
@@ -38,6 +42,11 @@ function Interrogations() {
 
     // Personnel State (for Agent Selection)
     const [personnel, setPersonnel] = useState([]);
+
+    // Narcotics Traffickers State (for Linking Interrogations)
+    const [allTraffickers, setAllTraffickers] = useState([]);
+    const [interrogationTraffickersMap, setInterrogationTraffickersMap] = useState({});
+    const [selectedTraffickerIds, setSelectedTraffickerIds] = useState([]);
 
     // Modal State
     const [showModal, setShowModal] = useState(false);
@@ -152,6 +161,11 @@ function Interrogations() {
             // Update stats
             const stats = await getInterrogationsWipeFoldersStats();
             setWipeStats(stats);
+
+            // Load linked Narcotics traffickers
+            const { map: trMap, allTraffickers: trList } = await fetchInterrogationTraffickersMap();
+            setInterrogationTraffickersMap(trMap || {});
+            setAllTraffickers(trList || []);
         } catch (err) {
             console.error('Error loading interrogations:', err.message || err);
         } finally {
@@ -351,6 +365,7 @@ function Interrogations() {
             url: ''
         });
         setSelectedAgents([]);
+        setSelectedTraffickerIds([]);
         setShowModal(true);
     };
 
@@ -367,6 +382,8 @@ function Interrogations() {
             url: item.media_url || ''
         });
         setSelectedAgents(currentAgents);
+        const linkedTraffs = interrogationTraffickersMap[item.id] || [];
+        setSelectedTraffickerIds(linkedTraffs.map(tr => tr.id));
         setShowModal(true);
     };
 
@@ -428,8 +445,14 @@ function Interrogations() {
                                 .update({ wipe_folder: folderToAssign })
                                 .eq('id', latest[0].id);
                         }
+
+                        if (selectedTraffickerIds.length > 0) {
+                            await saveInterrogationTraffickers(latest[0].id, selectedTraffickerIds).catch(() => {});
+                        }
                     }
                 }
+            } else if (editingId) {
+                await saveInterrogationTraffickers(editingId, selectedTraffickerIds).catch(() => {});
             }
 
             setShowModal(false);
@@ -924,6 +947,30 @@ function Interrogations() {
                                                         )}
                                                     </div>
                                                 </div>
+
+                                                {/* Linked Narcotics Traffickers */}
+                                                {(interrogationTraffickersMap[item.id] || []).length > 0 && (
+                                                    <div style={{ background: 'rgba(168, 85, 247, 0.08)', padding: '0.5rem 0.75rem', borderRadius: '10px', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
+                                                        <div style={{ fontSize: '0.67rem', fontWeight: 800, color: '#d8b4fe', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+                                                            🧪 Narcóticos Vinculados
+                                                        </div>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                            {interrogationTraffickersMap[item.id].map(tr => (
+                                                                <span key={tr.id} style={{
+                                                                    background: 'rgba(168, 85, 247, 0.2)',
+                                                                    color: '#f3e8ff',
+                                                                    padding: '2px 7px',
+                                                                    borderRadius: '6px',
+                                                                    fontSize: '0.72rem',
+                                                                    border: '1px solid rgba(168, 85, 247, 0.4)',
+                                                                    fontWeight: 600
+                                                                }}>
+                                                                    🕶️ {tr.full_name}{tr.alias ? ` "${tr.alias}"` : ''}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {/* Transcription / Notes Section */}
@@ -1250,6 +1297,39 @@ function Interrogations() {
                                     }}
                                 />
                             </div>
+
+                            {/* Linked Narcotics Traffickers */}
+                            {allTraffickers.length > 0 && (
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                    <label className="form-label" style={{ fontSize: '0.82rem', color: '#d8b4fe', fontWeight: 700, marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🧪 Narcotraficantes Vinculados (Narcóticos)</span>
+                                    </label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '10px', padding: '0.65rem', maxHeight: '115px', overflowY: 'auto' }}>
+                                        {allTraffickers.map(tr => {
+                                            const sel = selectedTraffickerIds.includes(tr.id);
+                                            return (
+                                                <button
+                                                    key={tr.id}
+                                                    type="button"
+                                                    onClick={() => setSelectedTraffickerIds(prev => sel ? prev.filter(id => id !== tr.id) : [...prev, tr.id])}
+                                                    style={{
+                                                        padding: '3px 9px',
+                                                        borderRadius: '7px',
+                                                        fontSize: '0.75rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                        background: sel ? 'rgba(168, 85, 247, 0.28)' : 'rgba(255,255,255,0.04)',
+                                                        border: sel ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.1)',
+                                                        color: sel ? '#f3e8ff' : '#94a3b8'
+                                                    }}
+                                                >
+                                                    🕶️ {tr.full_name}{tr.alias ? ` "${tr.alias}"` : ''} {sel ? '✓' : ''}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Transcription & Relevant Info */}
                             <div className="form-group" style={{ marginBottom: 0 }}>
