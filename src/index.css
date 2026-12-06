@@ -6185,6 +6185,118 @@ body.theme-azul .mac-doc-tab.active {
   letter-spacing: 0;
 }
 
+.narcotics-seizure-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.narcotics-seizure-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  min-width: 0;
+  color: #AEAEB2;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.narcotics-seizure-field input,
+.narcotics-seizure-field select,
+.narcotics-seizure-field textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-size: 0.78rem;
+}
+
+.narcotics-seizure-drug,
+.narcotics-seizure-custom-drug,
+.narcotics-seizure-quantity,
+.narcotics-seizure-unit {
+  grid-column: span 2;
+}
+
+.narcotics-seizure-date,
+.narcotics-seizure-value {
+  grid-column: span 3;
+}
+
+.narcotics-seizure-notes {
+  margin-bottom: 0.7rem;
+}
+
+.narcotics-seizure-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.8rem;
+}
+
+.narcotics-seizure-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.narcotics-seizure-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.narcotics-seizure-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid rgba(255, 159, 10, 0.22);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.narcotics-seizure-card img {
+  flex: 0 0 48px;
+}
+
+.narcotics-seizure-card-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.narcotics-seizure-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #FFD60A;
+  font-size: 0.82rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.narcotics-seizure-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+  color: #8E8E93;
+  font-size: 0.72rem;
+}
+
+.narcotics-seizure-card-notes {
+  margin-top: 0.3rem;
+  color: #AEAEB2;
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+}
+
 .narcotics-command-header {
   background: radial-gradient(ellipse at 0% 0%, rgba(10, 132, 255, 0.12), transparent 52%), rgba(28, 28, 32, 0.78) !important;
   border-radius: 20px !important;
@@ -6269,6 +6381,40 @@ body.theme-azul .mac-doc-tab.active {
   .narcotics-map-panel {
     height: 52vh;
     min-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .narcotics-seizure-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .narcotics-seizure-drug,
+  .narcotics-seizure-custom-drug,
+  .narcotics-seizure-quantity,
+  .narcotics-seizure-unit,
+  .narcotics-seizure-date,
+  .narcotics-seizure-value {
+    grid-column: span 1;
+  }
+
+  .narcotics-seizure-actions {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .narcotics-seizure-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .narcotics-seizure-drug,
+  .narcotics-seizure-custom-drug,
+  .narcotics-seizure-quantity,
+  .narcotics-seizure-unit,
+  .narcotics-seizure-date,
+  .narcotics-seizure-value {
+    grid-column: span 1;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -25,16 +25,9 @@ import {
     X,
     Layers,
     FileText,
-    Lock,
-    Undo2,
     Save,
-    Tag,
-    Phone,
-    CreditCard,
-    Calendar,
     Activity,
     Image as ImageIcon,
-    Crosshair
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import GTAVMap from '../assets/GTAV-HD-MAP-satellite.jpg';
@@ -161,7 +154,6 @@ export default function Narcotics() {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('traffickers'); // 'traffickers' | 'drugs' | 'zones'
     const [loading, setLoading] = useState(true);
-    const [currentUser, setCurrentUser] = useState(null);
     const [isGU, setIsGU] = useState(false);
 
     // Core data
@@ -210,11 +202,8 @@ export default function Narcotics() {
     const mapContainerRef = useRef(null);
     const mapInstanceRef = useRef(null);
     const zoneLayerRef = useRef(null);
-    const drawLayerRef = useRef(null);
     const polygonsRef = useRef({});
 
-    const [mapDrawMode, setMapDrawMode] = useState('view'); // 'view' | 'draw'
-    const [drawingPoints, setDrawingPoints] = useState([]);
     const [selectedZoneId, setSelectedZoneId] = useState(null);
     const [showZoneModal, setShowZoneModal] = useState(false);
     const [editingZoneId, setEditingZoneId] = useState(null);
@@ -231,14 +220,24 @@ export default function Narcotics() {
     });
     const [savingZone, setSavingZone] = useState(false);
 
-    const drawModeRef = useRef(mapDrawMode);
-    useEffect(() => { drawModeRef.current = mapDrawMode; }, [mapDrawMode]);
+    const loadAllData = useCallback(async () => {
+        const [traffRes, drugsRes, optsRes] = await Promise.allSettled([
+            fetchNarcoticsTraffickers(),
+            fetchNarcoticsDrugs(),
+            fetchNarcoticsLinkOptions()
+        ]);
 
-    useEffect(() => {
-        initPage();
+        if (traffRes.status === 'fulfilled') setTraffickers(traffRes.value || []);
+        if (drugsRes.status === 'fulfilled') setDrugs(drugsRes.value || []);
+        if (optsRes.status === 'fulfilled' && optsRes.value) {
+            setGangs(optsRes.value.gangs || []);
+            setIncidents(optsRes.value.incidents || []);
+            setInterrogations(optsRes.value.interrogations || []);
+            setZones(optsRes.value.zones || []);
+        }
     }, []);
 
-    const initPage = async () => {
+    const initPage = useCallback(async () => {
         setLoading(true);
         try {
             const { data: { user } } = await supabase.auth.getUser();
@@ -249,7 +248,6 @@ export default function Narcotics() {
                     .eq('id', user.id)
                     .maybeSingle();
 
-                setCurrentUser(uData);
                 if (uData) {
                     const roleLow = (uData.rol || '').toLowerCase().trim();
                     const divs = Array.isArray(uData.divisions) ? uData.divisions : [];
@@ -274,24 +272,25 @@ export default function Narcotics() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [loadAllData]);
 
-    const loadAllData = async () => {
-        const [traffRes, drugsRes, optsRes] = await Promise.allSettled([
-            fetchNarcoticsTraffickers(),
-            fetchNarcoticsDrugs(),
-            fetchNarcoticsLinkOptions()
-        ]);
+    useEffect(() => {
+        void initPage();
+    }, [initPage]);
 
-        if (traffRes.status === 'fulfilled') setTraffickers(traffRes.value || []);
-        if (drugsRes.status === 'fulfilled') setDrugs(drugsRes.value || []);
-        if (optsRes.status === 'fulfilled' && optsRes.value) {
-            setGangs(optsRes.value.gangs || []);
-            setIncidents(optsRes.value.incidents || []);
-            setInterrogations(optsRes.value.interrogations || []);
-            setZones(optsRes.value.zones || []);
+    const handleDeleteZone = useCallback(async (zoneId) => {
+        if (!window.confirm('¿Eliminar esta zona de narcóticos del mapa?')) return;
+        try {
+            const { error } = await supabase.rpc('delete_map_zone', { p_id: zoneId });
+            if (error) {
+                const { error: delErr } = await supabase.from('map_zones').delete().eq('id', zoneId);
+                if (delErr) throw delErr;
+            }
+            await loadAllData();
+        } catch (err) {
+            alert('Error eliminando zona: ' + err.message);
         }
-    };
+    }, [loadAllData]);
 
     // Quick lookup maps
     const gangById = useMemo(() => new Map(gangs.map(g => [g.id || g.gang_id, g])), [gangs]);
@@ -334,7 +333,6 @@ export default function Narcotics() {
                 mapInstanceRef.current.remove();
                 mapInstanceRef.current = null;
                 zoneLayerRef.current = null;
-                drawLayerRef.current = null;
                 polygonsRef.current = {};
             }
             return;
@@ -356,13 +354,6 @@ export default function Narcotics() {
 
             L.imageOverlay(GTAVMap, bounds).addTo(map);
             zoneLayerRef.current = L.layerGroup().addTo(map);
-            drawLayerRef.current = L.layerGroup().addTo(map);
-
-            map.on('click', (e) => {
-                if (drawModeRef.current === 'draw') {
-                    setDrawingPoints(prev => [...prev, [e.latlng.lat, e.latlng.lng]]);
-                }
-            });
 
             mapInstanceRef.current = map;
         }
@@ -372,7 +363,6 @@ export default function Narcotics() {
                 mapInstanceRef.current.remove();
                 mapInstanceRef.current = null;
                 zoneLayerRef.current = null;
-                drawLayerRef.current = null;
             }
         };
     }, [activeTab]);
@@ -466,31 +456,7 @@ export default function Narcotics() {
             });
             marker.addTo(zoneLayerRef.current);
         });
-    }, [activeTab, filteredZonesForMap, isGU]);
-
-    // Render drawing preview points
-    useEffect(() => {
-        if (activeTab !== 'zones' || !drawLayerRef.current) return;
-        drawLayerRef.current.clearLayers();
-        if (drawingPoints.length === 0) return;
-
-        drawingPoints.forEach((pt, idx) => {
-            L.circleMarker(pt, {
-                radius: 5,
-                color: APPLE_GLASS.green,
-                fillColor: '#ffffff',
-                fillOpacity: 1,
-                weight: 2
-            }).bindTooltip(`Vértice ${idx + 1}`).addTo(drawLayerRef.current);
-        });
-
-        if (drawingPoints.length >= 2) {
-            L.polyline(drawingPoints, { color: APPLE_GLASS.green, weight: 2.5, dashArray: '6, 6' }).addTo(drawLayerRef.current);
-        }
-        if (drawingPoints.length >= 3) {
-            L.polygon(drawingPoints, { color: APPLE_GLASS.green, fillColor: APPLE_GLASS.green, fillOpacity: 0.22, weight: 2 }).addTo(drawLayerRef.current);
-        }
-    }, [activeTab, drawingPoints]);
+    }, [activeTab, filteredZonesForMap, isGU, handleDeleteZone]);
 
     // Filtered Traffickers
     const filteredTraffickers = useMemo(() => {
@@ -754,26 +720,6 @@ export default function Narcotics() {
     };
 
     // --- ZONE MODAL / MAP HANDLERS ---
-    const finishDrawingZone = () => {
-        if (drawingPoints.length < 3) {
-            alert('Marca al menos 3 puntos en el mapa para delimitar la zona.');
-            return;
-        }
-        setEditingZoneId(null);
-        setZoneForm({
-            name: '',
-            description: '',
-            color: '#30D158',
-            emoji: '',
-            gang_id: '',
-            is_narcotics_zone: true,
-            is_surveillance: false,
-            trafficker_ids: [],
-            drug_ids: []
-        });
-        setShowZoneModal(true);
-    };
-
     const openEditZoneModal = (zone) => {
         setEditingZoneId(zone.id);
         setZoneForm({
@@ -794,45 +740,14 @@ export default function Narcotics() {
         e.preventDefault();
         setSavingZone(true);
         try {
-            let targetZoneId = editingZoneId;
+            const targetZoneId = editingZoneId;
+            if (!targetZoneId) throw new Error('Registra las zonas desde el Mapa Táctico.');
 
-            if (editingZoneId) {
-                if (isGU) {
-                    const { error } = await supabase.rpc('update_map_zone', {
-                        p_id: editingZoneId,
-                        p_name: zoneForm.name,
-                        p_description: zoneForm.description,
-                        p_gang_id: zoneForm.gang_id || null,
-                        p_case_id: null,
-                        p_incident_id: null,
-                        p_color: zoneForm.color,
-                        p_is_gang_zone: false,
-                        p_emoji: zoneForm.emoji || null,
-                        p_is_surveillance: zoneForm.is_surveillance,
-                        p_is_narcotics_zone: true
-                    });
-                    if (error) {
-                        const { error: directErr } = await supabase
-                            .from('map_zones')
-                            .update({
-                                name: zoneForm.name,
-                                description: zoneForm.description,
-                                gang_id: zoneForm.gang_id || null,
-                                color: zoneForm.color,
-                                emoji: zoneForm.emoji || null,
-                                is_surveillance: zoneForm.is_surveillance,
-                                is_narcotics_zone: true
-                            })
-                            .eq('id', editingZoneId);
-                        if (directErr) throw directErr;
-                    }
-                }
-            } else {
-                const { data: createdId, error } = await supabase.rpc('create_map_zone', {
+            if (isGU) {
+                const { error } = await supabase.rpc('update_map_zone', {
+                    p_id: editingZoneId,
                     p_name: zoneForm.name,
                     p_description: zoneForm.description,
-                    p_coordinates: drawingPoints,
-                    p_type: 'polygon',
                     p_gang_id: zoneForm.gang_id || null,
                     p_case_id: null,
                     p_incident_id: null,
@@ -842,56 +757,31 @@ export default function Narcotics() {
                     p_is_surveillance: zoneForm.is_surveillance,
                     p_is_narcotics_zone: true
                 });
-                if (!error && createdId) {
-                    targetZoneId = createdId;
-                } else {
-                    const { data: insData, error: insErr } = await supabase
+                if (error) {
+                    const { error: directErr } = await supabase
                         .from('map_zones')
-                        .insert({
+                        .update({
                             name: zoneForm.name,
                             description: zoneForm.description,
-                            coordinates: drawingPoints,
-                            type: 'polygon',
                             gang_id: zoneForm.gang_id || null,
                             color: zoneForm.color,
                             emoji: zoneForm.emoji || null,
                             is_surveillance: zoneForm.is_surveillance,
-                            is_narcotics_zone: true,
-                            created_by: currentUser?.id || null
+                            is_narcotics_zone: true
                         })
-                        .select('id')
-                        .single();
-                    if (insErr) throw insErr;
-                    targetZoneId = insData.id;
+                        .eq('id', editingZoneId);
+                    if (directErr) throw directErr;
                 }
             }
 
-            if (targetZoneId) {
-                await saveNarcoticsZoneLinks(targetZoneId, zoneForm.trafficker_ids, zoneForm.drug_ids);
-            }
+            await saveNarcoticsZoneLinks(targetZoneId, zoneForm.trafficker_ids, zoneForm.drug_ids);
 
             setShowZoneModal(false);
-            setMapDrawMode('view');
-            setDrawingPoints([]);
             await loadAllData();
         } catch (err) {
             alert('Error guardando zona de narcóticos: ' + err.message);
         } finally {
             setSavingZone(false);
-        }
-    };
-
-    const handleDeleteZone = async (zoneId) => {
-        if (!window.confirm('¿Eliminar esta zona de narcóticos del mapa?')) return;
-        try {
-            const { error } = await supabase.rpc('delete_map_zone', { p_id: zoneId });
-            if (error) {
-                const { error: delErr } = await supabase.from('map_zones').delete().eq('id', zoneId);
-                if (delErr) throw delErr;
-            }
-            await loadAllData();
-        } catch (err) {
-            alert('Error eliminando zona: ' + err.message);
         }
     };
 
@@ -1651,92 +1541,16 @@ export default function Narcotics() {
                                         <span>Zonas de Narcóticos ({filteredZonesForMap.length})</span>
                                     </div>
 
-                                    <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                        {isGU ? (
-                                            mapDrawMode === 'view' ? (
-                                                <button
-                                                    type="button"
-                                                    className="mac-btn mac-btn-primary"
-                                                    onClick={() => { setDrawingPoints([]); setMapDrawMode('draw'); }}
-                                                    style={{
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '6px',
-                                                        background: '#248A3D',
-                                                        border: '1px solid rgba(255,255,255,0.18)',
-                                                        fontWeight: 600,
-                                                        fontSize: '0.78rem',
-                                                        borderRadius: '11px'
-                                                    }}
-                                                >
-                                                    <Plus size={14} />
-                                                    <span>Trazar Zona (Gang Unit)</span>
-                                                </button>
-                                            ) : (
-                                                <>
-                                                    <span style={{
-                                                        background: APPLE_GLASS.surface,
-                                                        backdropFilter: APPLE_GLASS.blur,
-                                                        padding: '6px 11px',
-                                                        borderRadius: '10px',
-                                                        fontSize: '0.75rem',
-                                                        border: `1px solid ${APPLE_GLASS.green}`,
-                                                        color: APPLE_GLASS.green,
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '5px'
-                                                    }}>
-                                                        <Crosshair size={13} />
-                                                        Vértices: {drawingPoints.length}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="mac-btn mac-btn-secondary"
-                                                        onClick={() => setDrawingPoints(p => p.slice(0, -1))}
-                                                        disabled={drawingPoints.length === 0}
-                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem' }}
-                                                    >
-                                                        <Undo2 size={13} />
-                                                        <span>Deshacer</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="mac-btn mac-btn-primary"
-                                                        onClick={finishDrawingZone}
-                                                        disabled={drawingPoints.length < 3}
-                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#248A3D', border: 'none', fontSize: '0.75rem' }}
-                                                    >
-                                                        <Check size={13} />
-                                                        <span>Guardar Zona</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="mac-btn mac-btn-secondary"
-                                                        onClick={() => { setDrawingPoints([]); setMapDrawMode('view'); }}
-                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: APPLE_GLASS.red, fontSize: '0.75rem' }}
-                                                    >
-                                                        <X size={13} />
-                                                        <span>Cancelar</span>
-                                                    </button>
-                                                </>
-                                            )
-                                        ) : (
-                                            <span style={{
-                                                background: APPLE_GLASS.surface,
-                                                backdropFilter: APPLE_GLASS.blur,
-                                                border: `1px solid ${APPLE_GLASS.border}`,
-                                                padding: '6px 12px',
-                                                borderRadius: '12px',
-                                                fontSize: '0.74rem',
-                                                color: APPLE_GLASS.secondary,
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '6px'
-                                            }}>
-                                                <Lock size={12} color={APPLE_GLASS.amber} />
-                                                <span>Trazado reservado a Gang Unit (puedes vincular drogas y narcos)</span>
-                                            </span>
-                                        )}
+                                    <div style={{ pointerEvents: 'auto' }}>
+                                        <button
+                                            type="button"
+                                            className="mac-btn mac-btn-secondary"
+                                            onClick={() => navigate('/crimemap')}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
+                                        >
+                                            <ExternalLink size={14} />
+                                            <span>Abrir Mapa Táctico</span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -1783,7 +1597,7 @@ export default function Narcotics() {
                                     {filteredZonesForMap.length === 0 ? (
                                         <div style={{ textAlign: 'center', color: APPLE_GLASS.muted, fontSize: '0.8rem', padding: '2.5rem 0.75rem', lineHeight: 1.5 }}>
                                             No hay zonas de narcóticos que coincidan.<br />
-                                            Gang Unit puede trazarlas aquí o desde el Mapa Táctico.
+                                            Las zonas se registran desde el Mapa Táctico; aquí puedes vincular sustancias y narcotraficantes.
                                         </div>
                                     ) : (
                                         filteredZonesForMap.map(z => {
@@ -2122,32 +1936,53 @@ export default function Narcotics() {
                                                 <Package size={16} />
                                                 <span>Droga Requisada / Decomisos</span>
                                             </h4>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                                            <div className="narcotics-seizure-fields">
+                                                <label className="narcotics-seizure-field narcotics-seizure-drug">
+                                                    <span>Sustancia registrada</span>
                                                 <select
                                                     className="mac-form-select"
                                                     value={newSeizure.drug_id}
                                                     onChange={e => setNewSeizure({ ...newSeizure, drug_id: e.target.value })}
                                                 >
-                                                    <option value="">-- Elegir droga registrada --</option>
+                                                    <option value="">Seleccionar sustancia</option>
                                                     {drugs.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                                 </select>
+                                                </label>
                                                 {!newSeizure.drug_id && (
-                                                    <input className="mac-form-input" placeholder="O escribir sustancia..." value={newSeizure.drug_name} onChange={e => setNewSeizure({ ...newSeizure, drug_name: e.target.value })} />
+                                                    <label className="narcotics-seizure-field narcotics-seizure-custom-drug">
+                                                        <span>Otra sustancia</span>
+                                                        <input className="mac-form-input" placeholder="Nombre" value={newSeizure.drug_name} onChange={e => setNewSeizure({ ...newSeizure, drug_name: e.target.value })} />
+                                                    </label>
                                                 )}
-                                                <input className="mac-form-input" placeholder="Cantidad (ej: 500)" value={newSeizure.quantity} onChange={e => setNewSeizure({ ...newSeizure, quantity: e.target.value })} />
-                                                <select className="mac-form-select" value={newSeizure.unit} onChange={e => setNewSeizure({ ...newSeizure, unit: e.target.value })}>
-                                                    <option value="gramos">gramos</option>
-                                                    <option value="kilos">kilos</option>
-                                                    <option value="dosis / pastillas">dosis / pastillas</option>
-                                                    <option value="plantas">plantas</option>
-                                                    <option value="bolsas / fardos">bolsas / fardos</option>
-                                                </select>
-                                                <input className="mac-form-input" type="date" value={newSeizure.date} onChange={e => setNewSeizure({ ...newSeizure, date: e.target.value })} />
-                                                <input className="mac-form-input" placeholder="Valor est. ($)" value={newSeizure.value_est} onChange={e => setNewSeizure({ ...newSeizure, value_est: e.target.value })} />
+                                                <label className="narcotics-seizure-field narcotics-seizure-quantity">
+                                                    <span>Cantidad</span>
+                                                    <input className="mac-form-input" placeholder="Ej. 500" value={newSeizure.quantity} onChange={e => setNewSeizure({ ...newSeizure, quantity: e.target.value })} />
+                                                </label>
+                                                <label className="narcotics-seizure-field narcotics-seizure-unit">
+                                                    <span>Unidad</span>
+                                                    <select className="mac-form-select" value={newSeizure.unit} onChange={e => setNewSeizure({ ...newSeizure, unit: e.target.value })}>
+                                                        <option value="gramos">Gramos</option>
+                                                        <option value="kilos">Kilos</option>
+                                                        <option value="dosis / pastillas">Dosis / pastillas</option>
+                                                        <option value="plantas">Plantas</option>
+                                                        <option value="bolsas / fardos">Bolsas / fardos</option>
+                                                    </select>
+                                                </label>
+                                                <label className="narcotics-seizure-field narcotics-seizure-date">
+                                                    <span>Fecha del decomiso</span>
+                                                    <input className="mac-form-input" type="date" value={newSeizure.date} onChange={e => setNewSeizure({ ...newSeizure, date: e.target.value })} />
+                                                </label>
+                                                <label className="narcotics-seizure-field narcotics-seizure-value">
+                                                    <span>Valor estimado</span>
+                                                    <input className="mac-form-input" placeholder="Ej. 12.000 $" value={newSeizure.value_est} onChange={e => setNewSeizure({ ...newSeizure, value_est: e.target.value })} />
+                                                </label>
                                             </div>
-                                            <input className="mac-form-input" style={{ width: '100%', marginBottom: '0.65rem' }} placeholder="Observaciones del decomiso (lugar, circunstancias)..." value={newSeizure.notes} onChange={e => setNewSeizure({ ...newSeizure, notes: e.target.value })} />
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: newSeizure.photo_url ? APPLE_GLASS.green : APPLE_GLASS.secondary, cursor: 'pointer' }}>
+                                            <label className="narcotics-seizure-field narcotics-seizure-notes">
+                                                <span>Observaciones</span>
+                                                <textarea className="mac-form-textarea" rows={2} placeholder="Lugar y circunstancias del decomiso" value={newSeizure.notes} onChange={e => setNewSeizure({ ...newSeizure, notes: e.target.value })} />
+                                            </label>
+                                            <div className="narcotics-seizure-actions">
+                                                <label className="narcotics-seizure-upload" style={{ color: newSeizure.photo_url ? APPLE_GLASS.green : APPLE_GLASS.secondary }}>
                                                     <Camera size={13} />
                                                     <span>{newSeizure.photo_url ? 'Foto evidencia lista' : 'Adjuntar foto del decomiso'}</span>
                                                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleUploadSeizurePhoto(e.target.files[0])} />
@@ -2159,23 +1994,24 @@ export default function Narcotics() {
                                             </div>
 
                                             {traffickerForm.seized_drugs.length > 0 && (
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                                <div className="narcotics-seizure-list">
                                                     {traffickerForm.seized_drugs.map((s, idx) => (
-                                                        <div key={s.id || idx} style={{ background: 'rgba(0,0,0,0.32)', border: '1px solid rgba(255,159,10,0.22)', borderRadius: '10px', padding: '0.65rem', display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                                        <div className="narcotics-seizure-card" key={s.id || idx}>
                                                             {s.photo_url && (
                                                                 <img src={s.photo_url} alt="" style={{ width: '48px', height: '48px', borderRadius: '7px', objectFit: 'cover', cursor: 'zoom-in' }} onClick={() => setLightboxUrl(s.photo_url)} />
                                                             )}
-                                                            <div style={{ flex: 1 }}>
-                                                                <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#FFD60A', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                            <div className="narcotics-seizure-card-content">
+                                                                <div className="narcotics-seizure-card-title">
                                                                     <FlaskConical size={12} />
                                                                     <span>{s.drug_name} — {s.quantity} {s.unit}</span>
                                                                 </div>
-                                                                <div style={{ fontSize: '0.72rem', color: APPLE_GLASS.muted, marginTop: '2px' }}>
-                                                                    Fecha: {s.date || 'S/F'} {s.value_est ? `• Valor estimado: ${s.value_est}` : ''}
+                                                                <div className="narcotics-seizure-card-meta">
+                                                                    <span>Fecha: {s.date || 'S/F'}</span>
+                                                                    {s.value_est && <span>Valor estimado: {s.value_est}</span>}
                                                                 </div>
-                                                                {s.notes && <div style={{ fontSize: '0.74rem', color: APPLE_GLASS.secondary, marginTop: '2px' }}>{s.notes}</div>}
+                                                                {s.notes && <div className="narcotics-seizure-card-notes">{s.notes}</div>}
                                                             </div>
-                                                            <button type="button" onClick={() => setTraffickerForm(prev => ({ ...prev, seized_drugs: prev.seized_drugs.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: APPLE_GLASS.red, cursor: 'pointer', display: 'inline-flex' }}>
+                                                            <button type="button" aria-label="Quitar decomiso" title="Quitar decomiso" onClick={() => setTraffickerForm(prev => ({ ...prev, seized_drugs: prev.seized_drugs.filter((_, i) => i !== idx) }))} style={{ background: 'none', border: 'none', color: APPLE_GLASS.red, cursor: 'pointer', display: 'inline-flex', flexShrink: 0 }}>
                                                                 <X size={14} />
                                                             </button>
                                                         </div>
@@ -2609,7 +2445,7 @@ export default function Narcotics() {
                                     </label>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: 'rgba(0,0,0,0.28)', border: `1px solid ${APPLE_GLASS.border}`, padding: '0.7rem', borderRadius: '12px', maxHeight: '130px', overflowY: 'auto' }}>
                                         {drugs.length === 0 ? (
-                                            <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>Registra drogas en la pestaña "Rastreo de Drogas" primero.</span>
+                                            <span style={{ fontSize: '0.78rem', color: APPLE_GLASS.muted }}>Registra drogas en la pestaña &ldquo;Rastreo de Drogas&rdquo; primero.</span>
                                         ) : (
                                             drugs.map(d => {
                                                 const sel = zoneForm.drug_ids.includes(d.id);
