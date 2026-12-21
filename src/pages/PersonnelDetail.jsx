@@ -8,6 +8,7 @@ import { getLicenses, getLicenseDetails, getUserLicenses, updateUserLicenses } f
 import { useLanguage } from '../contexts/LanguageContext';
 import AgentActivityHistory from '../components/AgentActivityHistory';
 import { getActiveInterrogationsWipeFolder, DEFAULT_WIPE_FOLDER } from '../services/interrogationsWipeService';
+import { getActiveWipeFolder } from '../services/casesWipeService';
 import '../index.css';
 
 // Rank Hierarchy Helper
@@ -273,15 +274,26 @@ function PersonnelDetail() {
             // 5. Fetch DTP Practice History
             fetchPracticeHistory(targetData.id);
 
-            // 6. Fetch Assigned Cases (SECURE RPC, filters by viewer permissions)
-            const { data: casesData, error: casesError } = await supabase.rpc('get_personnel_visible_cases', {
-                p_target_user_id: id
-            });
+            // 6. Fetch Assigned Cases (SECURE RPC, filters by viewer permissions & active wipe folder)
+            const [activeCaseWipe, casesRpcRes, casesWipeRes] = await Promise.all([
+                getActiveWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                supabase.rpc('get_personnel_visible_cases', { p_target_user_id: id }),
+                supabase.from('cases').select('id, wipe_folder')
+            ]);
 
-            if (casesError) {
-                console.error("Error fetching cases:", casesError);
-            } else if (casesData) {
-                setAssignedCases(casesData);
+            if (casesRpcRes.error) {
+                console.error("Error fetching cases:", casesRpcRes.error);
+            } else if (casesRpcRes.data) {
+                const caseWipeMap = new Map();
+                if (!casesWipeRes.error && Array.isArray(casesWipeRes.data)) {
+                    casesWipeRes.data.forEach(r => caseWipeMap.set(r.id, (r.wipe_folder || '').trim() || DEFAULT_WIPE_FOLDER));
+                }
+                const cleanActiveCase = (activeCaseWipe || '').trim() || DEFAULT_WIPE_FOLDER;
+                const filteredCases = casesRpcRes.data.filter(c => {
+                    const cFolder = (c.wipe_folder || caseWipeMap.get(c.id) || DEFAULT_WIPE_FOLDER).trim() || DEFAULT_WIPE_FOLDER;
+                    return cFolder.toLowerCase() === cleanActiveCase.toLowerCase();
+                });
+                setAssignedCases(filteredCases);
             }
 
             // 7. Fetch Activity Stats
