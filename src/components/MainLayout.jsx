@@ -505,10 +505,10 @@ function MainLayout() {
         { name: t('crimeMap'), path: '/crimemap' },
         { name: t('interrogations'), path: '/interrogations' },
         { name: t('ballistics'), path: '/ballistics' },
-        { name: t('narcotics') || 'Narcóticos', path: '/narcotics' },
+        { name: t('personnel'), path: '/personnel' },
         { name: branding?.orders_nav_label || t('judicialOrders'), path: '/warrants' },
         { name: branding?.training_nav_label || t('trainingProgram'), path: '/training' },
-        { name: t('personnel'), path: '/personnel' },
+        { name: t('narcotics') || 'Narcóticos', path: '/narcotics' },
         { name: t('internalAffairs'), path: '/internal-affairs' },
         { name: t('doj'), path: '/doj' },
         { name: t('seb'), path: '/seb' },
@@ -535,6 +535,7 @@ function MainLayout() {
 
     // Force items into "Más ▾" in exact order, keeping user's primary/assigned divisions visible directly in the dock
     const forcedMorePaths = [
+        '/narcotics',
         ...(isDOJ && !hasDBAccess ? [] : ['/warrants']),
         '/training',
         ...(hasIAAccess && !hasDBAccess ? [] : ['/internal-affairs']),
