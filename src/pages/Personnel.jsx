@@ -10,7 +10,17 @@ import { getLicenses, getLicenseDetails, getUserLicenses, updateUserLicenses } f
 import { usePresence } from '../contexts/PresenceContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { getActiveWipeFolder, DEFAULT_WIPE_FOLDER } from '../services/casesWipeService';
+import { getActiveIncidentsWipeFolder } from '../services/incidentsWipeService';
+import { getActiveInterrogationsWipeFolder } from '../services/interrogationsWipeService';
+import { getActiveGangsWipeFolder } from '../services/gangsWipeService';
 import '../index.css';
+
+const matchesActiveWipe = (folderVal, activeFolder) => {
+    const cleanFolder = (folderVal || '').trim() || DEFAULT_WIPE_FOLDER;
+    const cleanActive = (activeFolder || '').trim() || DEFAULT_WIPE_FOLDER;
+    return cleanFolder.toLowerCase() === cleanActive.toLowerCase();
+};
 
 function Personnel() {
     const navigate = useNavigate();
@@ -189,22 +199,37 @@ function Personnel() {
 
         try {
             setRankingsLoading(true);
-            const [usersRes, closedCasesRes, incRes, outRes, interrogationsRes, matrixRes] = await Promise.all([
+            const [
+                activeCaseWipe,
+                activeIncWipe,
+                activeIntWipe,
+                activeGangWipe,
+                usersRes,
+                closedCasesRes,
+                incRes,
+                outRes,
+                interrogationsRes,
+                matrixRes
+            ] = await Promise.all([
+                getActiveWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                getActiveIncidentsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                getActiveInterrogationsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                getActiveGangsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
                 supabase.from('users').select('id, nombre, apellido, rango, no_placa, profile_image, rol'),
-                supabase.from('cases').select('id, created_by, created_at, updated_at, case_assignments(user_id)').eq('status', 'Closed'),
-                supabase.from('incidents').select('id, author_id, occurred_at, created_at'),
-                supabase.from('outings').select('id, created_by, occurred_at, created_at'),
-                supabase.from('interrogations').select('id, author_id, agents_present, interrogation_date, created_at'),
-                supabase.from('gang_patrol_logs').select('id, created_by, patrol_time, created_at')
+                supabase.from('cases').select('id, created_by, created_at, updated_at, wipe_folder, case_assignments(user_id)').eq('status', 'Closed'),
+                supabase.from('incidents').select('id, author_id, occurred_at, created_at, wipe_folder'),
+                supabase.from('outings').select('id, created_by, occurred_at, created_at, wipe_folder'),
+                supabase.from('interrogations').select('id, author_id, agents_present, interrogation_date, created_at, wipe_folder'),
+                supabase.from('gang_patrol_logs').select('id, created_by, patrol_time, created_at, gangs(wipe_folder)')
             ]);
 
             setRawRankingsActivity({
                 users: usersRes.data || [],
-                closedCases: closedCasesRes.data || [],
-                incidents: incRes.data || [],
-                outings: outRes.data || [],
-                interrogations: interrogationsRes.data || [],
-                matrices: matrixRes.data || []
+                closedCases: (closedCasesRes.data || []).filter(c => matchesActiveWipe(c.wipe_folder, activeCaseWipe)),
+                incidents: (incRes.data || []).filter(i => matchesActiveWipe(i.wipe_folder, activeIncWipe)),
+                outings: (outRes.data || []).filter(o => matchesActiveWipe(o.wipe_folder, activeIncWipe)),
+                interrogations: (interrogationsRes.data || []).filter(i => matchesActiveWipe(i.wipe_folder, activeIntWipe)),
+                matrices: (matrixRes.data || []).filter(m => !m.gangs || matchesActiveWipe(m.gangs.wipe_folder, activeGangWipe))
             });
         } catch (err) {
             console.error("Error fetching rankings activity:", err);
@@ -690,7 +715,7 @@ function Personnel() {
 
             const targetUser = modalMode === 'edit' ? users.find(u => u.id === editingUserId) : null;
             const selectedRank = formData.rango_interno || 'Auxiliar de Investigación';
-            
+
             let selectedLicenses = [];
             let finalRol = formData.rol || 'Ayudante';
             let finalDivisions = formData.divisions || [];
@@ -705,7 +730,7 @@ function Personnel() {
                     finalRol = targetUser ? targetUser.rol : (formData.rol || 'Ayudante');
                     // Preservar licencias existentes
                     selectedLicenses = targetUser ? (targetUser.licenses || getUserLicenses(targetUser) || []) : [];
-                    
+
                     // Divisiones: conservar las que están fuera del alcance del creador
                     // y aplicar únicamente las que puede poner/quitar
                     const outsideDivisions = (targetUser?.divisions || []).filter(d => !(myDelegation?.allowed_divisions || []).includes(d));

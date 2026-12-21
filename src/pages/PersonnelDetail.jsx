@@ -7,6 +7,7 @@ import { getSubdivisions, getSubdivisionAbbrev, getSubdivisionClass } from '../u
 import { getLicenses, getLicenseDetails, getUserLicenses, updateUserLicenses } from '../utils/licenses';
 import { useLanguage } from '../contexts/LanguageContext';
 import AgentActivityHistory from '../components/AgentActivityHistory';
+import { getActiveInterrogationsWipeFolder, DEFAULT_WIPE_FOLDER } from '../services/interrogationsWipeService';
 import '../index.css';
 
 // Rank Hierarchy Helper
@@ -332,19 +333,28 @@ function PersonnelDetail() {
             setIntLoading(true);
             // Fetch ALL interrogations (simplest approach for now given text-based storage)
             // In a larger app, we'd want a specific RPC with text search on the DB side.
-            const { data, error } = await supabase.rpc('get_interrogations', {});
+            const [activeIntWipe, rpcRes, intWipesRes] = await Promise.all([
+                getActiveInterrogationsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                supabase.rpc('get_interrogations', {}),
+                supabase.from('interrogations').select('id, wipe_folder')
+            ]);
 
+            const { data, error } = rpcRes;
             if (error) throw error;
 
             if (data) {
-                // Construct the search strings
-                // The format stored is typically: "Rank Name Surname"
-                // We should match loosely to be safe
+                const wipeMap = new Map();
+                if (!intWipesRes.error && Array.isArray(intWipesRes.data)) {
+                    intWipesRes.data.forEach(r => wipeMap.set(r.id, (r.wipe_folder || '').trim() || DEFAULT_WIPE_FOLDER));
+                }
+                const cleanActiveInt = (activeIntWipe || '').trim() || DEFAULT_WIPE_FOLDER;
+
                 const fullName = `${targetUser.nombre} ${targetUser.apellido}`;
 
                 const relevant = data.filter(item => {
+                    const itemFolder = (item.wipe_folder || wipeMap.get(item.id) || DEFAULT_WIPE_FOLDER).trim() || DEFAULT_WIPE_FOLDER;
+                    if (itemFolder.toLowerCase() !== cleanActiveInt.toLowerCase()) return false;
                     if (!item.agents_present) return false;
-                    // Check if the string contains the user's name (simplest reliable check)
                     return item.agents_present.includes(fullName);
                 });
                 setAgentInterrogations(relevant);

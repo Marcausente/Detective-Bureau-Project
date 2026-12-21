@@ -3,6 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useLanguage } from '../contexts/LanguageContext';
 import { filterBucketImages } from '../utils/imageStorage';
+import { getActiveWipeFolder, DEFAULT_WIPE_FOLDER } from '../services/casesWipeService';
+import { getActiveIncidentsWipeFolder } from '../services/incidentsWipeService';
+import { getActiveGangsWipeFolder } from '../services/gangsWipeService';
+
+const matchesActiveWipe = (folderVal, activeFolder) => {
+    const cleanFolder = (folderVal || '').trim() || DEFAULT_WIPE_FOLDER;
+    const cleanActive = (activeFolder || '').trim() || DEFAULT_WIPE_FOLDER;
+    return cleanFolder.toLowerCase() === cleanActive.toLowerCase();
+};
 
 /**
  * Strips HTML tags to produce a clean plain-text summary snippet.
@@ -112,6 +121,12 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
             setLoading(true);
             setError(null);
 
+            const [activeCaseWipe, activeIncWipe, activeGangWipe] = await Promise.all([
+                getActiveWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                getActiveIncidentsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER),
+                getActiveGangsWipeFolder().catch(() => DEFAULT_WIPE_FOLDER)
+            ]);
+
             // 1. Incidents (Informes)
             const incPromise = (async () => {
                 try {
@@ -126,6 +141,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             tablet_incident_number,
                             description,
                             images,
+                            wipe_folder,
                             incident_gangs (
                                 gang_id,
                                 gangs (
@@ -141,12 +157,12 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                     if (incErr) {
                         const { data: fallbackData } = await supabase
                             .from('incidents')
-                            .select('id, title, location, occurred_at, created_at, tablet_incident_number, description, images')
+                            .select('id, title, location, occurred_at, created_at, tablet_incident_number, description, images, wipe_folder')
                             .eq('author_id', userId)
                             .order('occurred_at', { ascending: false });
-                        return fallbackData || [];
+                        return (fallbackData || []).filter(inc => matchesActiveWipe(inc.wipe_folder, activeIncWipe));
                     }
-                    return data || [];
+                    return (data || []).filter(inc => matchesActiveWipe(inc.wipe_folder, activeIncWipe));
                 } catch (err) {
                     console.error('Error fetching agent incidents:', err);
                     return [];
@@ -169,7 +185,8 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             gangs (
                                 id,
                                 name,
-                                color
+                                color,
+                                wipe_folder
                             )
                         `)
                         .eq('created_by', userId)
@@ -183,7 +200,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             .order('patrol_time', { ascending: false });
                         return fallbackData || [];
                     }
-                    return data || [];
+                    return (data || []).filter(m => !m.gangs || matchesActiveWipe(m.gangs.wipe_folder, activeGangWipe));
                 } catch (err) {
                     console.error('Error fetching agent matrices:', err);
                     return [];
@@ -204,6 +221,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             info_obtained,
                             images,
                             documents,
+                            wipe_folder,
                             outing_gangs (
                                 gang_id,
                                 gangs (
@@ -219,12 +237,12 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                     if (outErr) {
                         const { data: fallbackData } = await supabase
                             .from('outings')
-                            .select('id, title, occurred_at, created_at, reason, info_obtained, images, documents')
+                            .select('id, title, occurred_at, created_at, reason, info_obtained, images, documents, wipe_folder')
                             .eq('created_by', userId)
                             .order('occurred_at', { ascending: false });
-                        return fallbackData || [];
+                        return (fallbackData || []).filter(o => matchesActiveWipe(o.wipe_folder, activeIncWipe));
                     }
-                    return data || [];
+                    return (data || []).filter(o => matchesActiveWipe(o.wipe_folder, activeIncWipe));
                 } catch (err) {
                     console.error('Error fetching agent outings:', err);
                     return [];
@@ -263,7 +281,8 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                                 id,
                                 case_number,
                                 title,
-                                status
+                                status,
+                                wipe_folder
                             )
                         `)
                         .eq('author_id', userId)
@@ -277,7 +296,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             .order('created_at', { ascending: false });
                         return fallbackData || [];
                     }
-                    return data || [];
+                    return (data || []).filter(cu => !cu.cases || matchesActiveWipe(cu.cases.wipe_folder, activeCaseWipe));
                 } catch (err) {
                     console.error('Error fetching agent case updates:', err);
                     return [];
@@ -302,7 +321,8 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             gangs (
                                 id,
                                 name,
-                                color
+                                color,
+                                wipe_folder
                             )
                         `)
                         .eq('added_by', userId)
@@ -316,7 +336,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             .order('created_at', { ascending: false });
                         return fallbackData || [];
                     }
-                    return data || [];
+                    return (data || []).filter(gm => !gm.gangs || matchesActiveWipe(gm.gangs.wipe_folder, activeGangWipe));
                 } catch (err) {
                     console.error('Error fetching agent gang members:', err);
                     return [];
@@ -341,7 +361,8 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             gangs (
                                 id,
                                 name,
-                                color
+                                color,
+                                wipe_folder
                             )
                         `)
                         .eq('added_by', userId)
@@ -355,7 +376,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             .order('created_at', { ascending: false });
                         return fallbackData || [];
                     }
-                    return data || [];
+                    return (data || []).filter(gv => !gv.gangs || matchesActiveWipe(gv.gangs.wipe_folder, activeGangWipe));
                 } catch (err) {
                     console.error('Error fetching agent gang vehicles:', err);
                     return [];
@@ -378,7 +399,8 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             gangs (
                                 id,
                                 name,
-                                color
+                                color,
+                                wipe_folder
                             )
                         `)
                         .eq('added_by', userId)
@@ -392,7 +414,7 @@ const AgentActivityHistory = forwardRef(function AgentActivityHistory(
                             .order('created_at', { ascending: false });
                         return fallbackData || [];
                     }
-                    return data || [];
+                    return (data || []).filter(gh => !gh.gangs || matchesActiveWipe(gh.gangs.wipe_folder, activeGangWipe));
                 } catch (err) {
                     console.error('Error fetching agent gang homes:', err);
                     return [];
