@@ -722,8 +722,18 @@ function Personnel() {
             }
 
             if (modalMode === 'create') {
+                const cleanEmail = (formData.email || '').trim().toLowerCase();
+                if (!cleanEmail) {
+                    throw new Error('El correo electrónico es obligatorio.');
+                }
+
+                const existingLocal = users.find(u => (u.email || '').trim().toLowerCase() === cleanEmail);
+                if (existingLocal) {
+                    throw new Error(`Ya existe un usuario registrado con el correo "${cleanEmail}" (${existingLocal.nombre} ${existingLocal.apellido}). Si necesita pertenecer a otra división, un administrador debe editar su perfil.`);
+                }
+
                 const { error } = await supabase.rpc('create_new_personnel', {
-                    p_email: formData.email,
+                    p_email: cleanEmail,
                     p_password: formData.password,
                     p_nombre: formData.nombre,
                     p_apellido: formData.apellido,
@@ -738,8 +748,15 @@ function Personnel() {
                     p_licenses: selectedLicenses
                 });
                 if (error) {
+                    const isSignatureError =
+                        error.code === 'PGRST202' ||
+                        error.code === '42883' ||
+                        (error.message && error.message.includes('Could not find the function'));
+                    if (!isSignatureError) {
+                        throw error;
+                    }
                     const { error: fallbackErr } = await supabase.rpc('create_new_personnel', {
-                        p_email: formData.email,
+                        p_email: cleanEmail,
                         p_password: formData.password,
                         p_nombre: formData.nombre,
                         p_apellido: formData.apellido,
@@ -759,7 +776,7 @@ function Personnel() {
                 const { data: newUser } = await supabase
                     .from('users')
                     .select('id')
-                    .eq('email', formData.email)
+                    .eq('email', cleanEmail)
                     .single();
                 if (newUser) {
                     await setUserInternalRank(newUser.id, selectedRank);
@@ -824,7 +841,12 @@ function Personnel() {
 
         } catch (err) {
             console.error('Error saving user:', err);
-            setMessage({ type: 'error', text: err.message });
+            const rawMsg = err?.message || String(err);
+            let friendlyMsg = rawMsg;
+            if (rawMsg.includes('users_email_partial_key')) {
+                friendlyMsg = 'Ya existe una cuenta en autenticación con ese correo electrónico (puede estar en otra división o haber quedado tras un borrado anterior). Ejecuta el script SQL fix_create_personnel_duplicate_email.sql en Supabase o utiliza otro correo.';
+            }
+            setMessage({ type: 'error', text: friendlyMsg });
         } finally {
             setProcessing(false);
         }
