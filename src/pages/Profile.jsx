@@ -490,6 +490,7 @@ function Profile() {
                                 { id: 'verde', label: 'Verde', badge: '🟢 Esmeralda' },
                                 { id: 'negro', label: 'Negro', badge: '⬛ OLED' },
                                 { id: 'azul', label: 'Azul', badge: '🔵 Zafiro' },
+                                { id: 'marron', label: 'Marrón', badge: '🟤 Espresso' },
                                 { id: 'claro', label: 'Claro', badge: '⚪ Light' }
                             ].map(tItem => (
                                 <button

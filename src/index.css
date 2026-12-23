@@ -388,6 +388,183 @@ body.theme-azul .mac-btn-primary {
   box-shadow: 0 4px 16px rgba(37, 99, 235, 0.45) !important;
 }
 
+/* 4b. Theme Marrón (Warm Espresso & Bronze) */
+body.theme-marron {
+  --primary-bg: #120c08;
+  --primary-rgb: 18, 12, 8;
+  --secondary-bg: #1e140d;
+  --secondary-rgb: 30, 20, 13;
+  --glass-bg: rgba(30, 20, 13, 0.72);
+  --content-overlay: rgba(18, 12, 8, 0.95);
+
+  --color-blue: #c2783c;
+  --color-blue-dark: #9a5b25;
+  --color-blue-deep: #4a2810;
+  --color-blue-light: #e09f5a;
+  --color-blue-rgb: 194, 120, 60;
+}
+
+body.theme-marron .layout-content {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(194, 120, 60, 0.16), transparent 50%),
+    radial-gradient(circle at 82% 26%, rgba(224, 159, 90, 0.1), transparent 50%),
+    radial-gradient(circle at 50% 85%, rgba(120, 63, 24, 0.14), transparent 60%),
+    #100a06 !important;
+}
+
+body.theme-marron .mac-topbar-header {
+  background: rgba(22, 14, 9, 0.94) !important;
+  border-bottom: 1px solid rgba(194, 120, 60, 0.24) !important;
+}
+
+body.theme-marron .mac-nav-dock {
+  background: rgba(18, 11, 7, 0.8) !important;
+  border: 1px solid rgba(194, 120, 60, 0.26) !important;
+}
+
+body.theme-marron .mac-dock-item.active {
+  background: rgba(194, 120, 60, 0.26) !important;
+  border: 1px solid rgba(224, 159, 90, 0.48) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 12px rgba(194, 120, 60, 0.3) !important;
+}
+
+body.theme-marron .mac-command-banner,
+body.theme-marron .mac-doc-banner,
+body.theme-marron .mac-widget-card,
+body.theme-marron .mac-ann-card,
+body.theme-marron .mac-profile-card,
+body.theme-marron .mac-profile-panel,
+body.theme-marron .mac-doc-card {
+  background: rgba(28, 18, 12, 0.88) !important;
+  border: 1px solid rgba(194, 120, 60, 0.2) !important;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(224, 159, 90, 0.14) !important;
+}
+
+body.theme-marron .mac-btn-primary {
+  background: linear-gradient(135deg, #b4692c 0%, #8b4d1b 100%) !important;
+  border: 1px solid rgba(224, 159, 90, 0.35) !important;
+  box-shadow: 0 4px 16px rgba(180, 105, 44, 0.4) !important;
+  color: #ffffff !important;
+}
+
+body.theme-marron .mac-btn-primary:hover {
+  background: linear-gradient(135deg, #c77634 0%, #9d5921 100%) !important;
+  border-color: rgba(224, 159, 90, 0.55) !important;
+}
+
+body.theme-marron .mac-status-dot {
+  background: #e09f5a !important;
+  box-shadow: 0 0 12px rgba(224, 159, 90, 0.8) !important;
+}
+
+body.theme-marron .denuncias-column {
+  background: rgba(24, 15, 10, 0.65) !important;
+  border-color: rgba(194, 120, 60, 0.2) !important;
+}
+
+body.theme-marron .denuncias-search-pill,
+body.theme-marron .int-search-pill {
+  background: rgba(22, 14, 9, 0.72) !important;
+  border-color: rgba(194, 120, 60, 0.28) !important;
+}
+
+body.theme-marron .denuncias-new-btn,
+body.theme-marron .int-new-btn,
+body.theme-marron .personnel-add-btn {
+  background: linear-gradient(135deg, rgba(194, 120, 60, 0.28) 0%, rgba(139, 77, 27, 0.48) 100%) !important;
+  border-color: rgba(224, 159, 90, 0.45) !important;
+  color: #f3c892 !important;
+  box-shadow: 0 4px 15px rgba(194, 120, 60, 0.22) !important;
+}
+
+body.theme-marron .complaint-card,
+body.theme-marron .int-grid-card,
+body.theme-marron .personnel-card,
+body.theme-marron .doc-card,
+body.theme-marron .announcement-card,
+body.theme-marron .case-card,
+body.theme-marron .case-update-card {
+  background: rgba(26, 17, 11, 0.76) !important;
+  border-color: rgba(194, 120, 60, 0.18) !important;
+}
+
+body.theme-marron .personnel-card:hover,
+body.theme-marron .doc-card:hover,
+body.theme-marron .announcement-card:hover,
+body.theme-marron .case-card:hover {
+  border-color: rgba(224, 159, 90, 0.4) !important;
+}
+
+body.theme-marron .int-empty-state {
+  background: rgba(24, 15, 10, 0.45) !important;
+  border-color: rgba(194, 120, 60, 0.14) !important;
+}
+
+body.theme-marron .personnel-segmented-bar {
+  background: rgba(24, 15, 10, 0.78) !important;
+  border-color: rgba(194, 120, 60, 0.24) !important;
+}
+
+body.theme-marron .coordination-banner {
+  background: rgba(34, 22, 14, 0.88) !important;
+  border-color: rgba(224, 159, 90, 0.35) !important;
+}
+
+body.theme-marron .coordination-card {
+  background: rgba(28, 18, 11, 0.82) !important;
+  border-color: rgba(194, 120, 60, 0.25) !important;
+}
+
+body.theme-marron .coordination-tab-btn.active {
+  background: rgba(42, 26, 16, 0.92) !important;
+  color: #e09f5a !important;
+  border-color: rgba(224, 159, 90, 0.45) !important;
+  border-bottom-color: #e09f5a !important;
+}
+
+body.theme-marron .coordination-input,
+body.theme-marron .coordination-select,
+body.theme-marron select.mac-form-input {
+  background: rgba(20, 13, 8, 0.78) !important;
+  border-color: rgba(194, 120, 60, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+body.theme-marron .coordination-input option,
+body.theme-marron .coordination-select option,
+body.theme-marron select.mac-form-input option,
+body.theme-marron .inc-gang-select-wrap select option,
+body.theme-marron .inc-tag-select option {
+  background-color: #1c120b !important;
+  color: #f8fafc !important;
+}
+
+body.theme-marron .mac-modal-card {
+  background: rgba(24, 15, 10, 0.96) !important;
+  border-color: rgba(194, 120, 60, 0.28) !important;
+}
+
+body.theme-marron .mac-form-input:focus,
+body.theme-marron .mac-form-textarea:focus,
+body.theme-marron .mac-doc-search-box:focus-within {
+  border-color: #c2783c !important;
+  box-shadow: 0 0 12px rgba(194, 120, 60, 0.28) !important;
+}
+
+body.theme-marron .mac-popover-item.active,
+body.theme-marron .mac-spotlight-item:hover,
+body.theme-marron .mac-spotlight-item.selected {
+  background: rgba(194, 120, 60, 0.22) !important;
+  border-color: rgba(224, 159, 90, 0.4) !important;
+}
+
+body.theme-marron .mac-profile-role-badge,
+body.theme-marron .mac-spotlight-enter-hint {
+  border-color: rgba(194, 120, 60, 0.4) !important;
+  color: #f3c892 !important;
+}
+
 /* 5. Theme Claro (macOS Light Mode) */
 body.theme-claro {
   color: #0f172a !important;
@@ -6160,6 +6337,13 @@ body.theme-negro .mac-doc-tab.active {
 body.theme-azul .mac-doc-tab.active {
   background: rgba(0, 122, 255, 0.3) !important;
   border-color: rgba(0, 122, 255, 0.5) !important;
+}
+
+body.theme-marron .mac-doc-tab.active {
+  background: rgba(194, 120, 60, 0.3) !important;
+  border-color: rgba(224, 159, 90, 0.5) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(194, 120, 60, 0.25) !important;
 }
 
 /* ==========================================

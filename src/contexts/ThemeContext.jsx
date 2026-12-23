@@ -566,7 +566,7 @@ export function ThemeProvider({ children }) {
         }
 
         // Remove all previous theme classes
-        document.body.classList.remove('theme-gris', 'theme-lssd', 'theme-verde', 'theme-negro', 'theme-azul', 'theme-claro');
+        document.body.classList.remove('theme-gris', 'theme-lssd', 'theme-verde', 'theme-negro', 'theme-azul', 'theme-claro', 'theme-marron');
         
         if (userTheme === 'gris') {
             document.body.classList.add('theme-gris');
