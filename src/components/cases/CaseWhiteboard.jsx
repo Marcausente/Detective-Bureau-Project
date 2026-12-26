@@ -87,6 +87,8 @@ const BoardIcon = ({ name, size = 14, color = 'currentColor', style = {} }) => {
             return <svg style={s} viewBox="0 0 24 24"><path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" /></svg>;
         case 'redo':
             return <svg style={s} viewBox="0 0 24 24"><path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" /></svg>;
+        case 'text':
+            return <svg style={s} viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7" /><line x1="9" y1="20" x2="15" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /></svg>;
         default:
             return null;
     }
@@ -103,6 +105,7 @@ const CATEGORY_CONFIG = {
     todo: { label: 'categoryTodo', iconName: 'todo', bg: 'rgba(15, 23, 42, 0.95)', border: 'rgba(56, 189, 248, 0.4)', text: '#38bdf8' },
     timeline: { label: 'categoryTimeline', iconName: 'timeline', bg: 'rgba(236, 72, 153, 0.15)', border: '#ec4899', text: '#fbcfe8' },
     image: { label: 'addImageBtn', iconName: 'image', bg: 'rgba(15, 23, 42, 0.85)', border: '#3b82f6', text: '#93c5fd' },
+    text: { label: 'addTextBtn', iconName: 'text', bg: 'transparent', border: '#facc15', text: '#fef08a' },
     drawing: { label: 'pencilToolBtn', iconName: 'pencil', bg: 'transparent', border: '#ef4444', text: '#ffffff' }
 };
 
@@ -222,6 +225,15 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
     const [nodeLinkedUpdates, setNodeLinkedUpdates] = useState([]);
     const [nodeIsInactive, setNodeIsInactive] = useState(false);
     const [submittingNode, setSubmittingNode] = useState(false);
+
+    // Floating Text / Letter Modal State
+    const [showTextModal, setShowTextModal] = useState(false);
+    const [editingTextNode, setEditingTextNode] = useState(null);
+    const [textValue, setTextValue] = useState('');
+    const [textFontSize, setTextFontSize] = useState(32);
+    const [textColor, setTextColor] = useState('#f8fafc');
+    const [textBold, setTextBold] = useState(true);
+    const [submittingText, setSubmittingText] = useState(false);
 
     // Import To-Do Modal State
     const [showImportTodoModal, setShowImportTodoModal] = useState(false);
@@ -548,7 +560,7 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                 extra.height = Math.round(height);
 
                 const updatePayload = { width: Math.round(width) };
-                if (targetNode?.category === 'image' || targetNode?.category === 'drawing' || targetNode?.category === 'todo') {
+                if (targetNode?.category === 'image' || targetNode?.category === 'drawing' || targetNode?.category === 'todo' || targetNode?.category === 'text') {
                     updatePayload.content = JSON.stringify(extra);
                 }
 
@@ -585,7 +597,7 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                     pos_y: Math.round(y),
                     width: Math.round(width)
                 };
-                if (targetNode?.category === 'image' || targetNode?.category === 'drawing' || targetNode?.category === 'todo') {
+                if (targetNode?.category === 'image' || targetNode?.category === 'drawing' || targetNode?.category === 'todo' || targetNode?.category === 'text') {
                     updatePayload.content = JSON.stringify(extra);
                 }
 
@@ -941,7 +953,7 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                             pos_x: newX,
                             pos_y: newY,
                             width: newW,
-                            content: (n.category === 'image' || n.category === 'drawing' || n.category === 'todo') ? JSON.stringify(extra) : n.content
+                            content: (n.category === 'image' || n.category === 'drawing' || n.category === 'todo' || n.category === 'text') ? JSON.stringify(extra) : n.content
                         };
                     }
                     return n;
@@ -1137,7 +1149,7 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
         const newLockState = !extra.isLocked;
         extra.isLocked = newLockState;
 
-        const updatedContent = (node.category === 'image' || node.category === 'drawing' || node.category === 'todo')
+        const updatedContent = (node.category === 'image' || node.category === 'drawing' || node.category === 'todo' || node.category === 'text')
             ? JSON.stringify(extra)
             : (node.content || '');
 
@@ -1195,12 +1207,12 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
         const newZ = maxZ + 1;
         const extra = parseNodeExtra(targetNode);
         extra.zIndex = newZ;
-        const updatedContent = (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo')
+        const updatedContent = (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo' || targetNode.category === 'text')
             ? JSON.stringify(extra)
             : (targetNode.content || '');
         setNodes(prev => prev.map(n => n.id === nodeId ? { ...n, content: updatedContent, _zIndex: newZ } : n));
         try {
-            if (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo') {
+            if (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo' || targetNode.category === 'text') {
                 await supabase.from('case_board_nodes').update({ content: updatedContent }).eq('id', nodeId);
             }
         } catch (err) {
@@ -1216,12 +1228,12 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
         const newZ = Math.max(1, minZ - 1);
         const extra = parseNodeExtra(targetNode);
         extra.zIndex = newZ;
-        const updatedContent = (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo')
+        const updatedContent = (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo' || targetNode.category === 'text')
             ? JSON.stringify(extra)
             : (targetNode.content || '');
         setNodes(prev => prev.map(n => n.id === nodeId ? { ...n, content: updatedContent, _zIndex: newZ } : n));
         try {
-            if (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo') {
+            if (targetNode.category === 'image' || targetNode.category === 'drawing' || targetNode.category === 'todo' || targetNode.category === 'text') {
                 await supabase.from('case_board_nodes').update({ content: updatedContent }).eq('id', nodeId);
             }
         } catch (err) {
@@ -1269,6 +1281,132 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
             setNodeIsInactive(false);
         }
         setShowNodeModal(true);
+    };
+
+    // Open Modal for New or Edit Floating Text / Letters
+    const openTextModal = (node = null) => {
+        if (node) {
+            const extra = parseNodeExtra(node);
+            setEditingTextNode(node);
+            setTextValue(node.title || '');
+            setTextFontSize(extra.fontSize || 32);
+            setTextColor(extra.textColor || node.color || '#f8fafc');
+            setTextBold(extra.fontWeight !== 400);
+        } else {
+            setEditingTextNode(null);
+            setTextValue('');
+            setTextFontSize(32);
+            setTextColor('#f8fafc');
+            setTextBold(true);
+        }
+        setShowTextModal(true);
+    };
+
+    // Save Floating Text / Letter Node
+    const handleSaveTextNode = async (e) => {
+        e.preventDefault();
+        if (!textValue.trim()) return;
+
+        try {
+            setSubmittingText(true);
+            const { data: { user } } = await supabase.auth.getUser();
+
+            const existingExtra = editingTextNode ? parseNodeExtra(editingTextNode) : {};
+            const extra = {
+                ...existingExtra,
+                fontSize: Math.max(12, Math.min(180, Number(textFontSize) || 32)),
+                textColor: textColor || '#f8fafc',
+                fontWeight: textBold ? 800 : 400,
+                zIndex: existingExtra.zIndex || 5
+            };
+
+            const cleanText = textValue.trimEnd();
+            const estimatedWidth = editingTextNode
+                ? editingTextNode.width
+                : Math.min(680, Math.max(120, Math.round(cleanText.split('\n').reduce((m, l) => Math.max(m, l.length), 1) * (extra.fontSize * 0.65) + 32)));
+
+            const payload = {
+                title: cleanText,
+                content: JSON.stringify(extra),
+                category: 'text',
+                color: extra.textColor,
+                width: estimatedWidth,
+                created_by: user ? user.id : null
+            };
+
+            if (isGang) {
+                payload.gang_id = gangId;
+            } else if (isIA) {
+                payload.ia_case_id = caseId;
+            } else {
+                payload.case_id = caseId;
+            }
+
+            if (editingTextNode) {
+                const { error } = await supabase
+                    .from('case_board_nodes')
+                    .update({
+                        title: payload.title,
+                        content: payload.content,
+                        color: payload.color
+                    })
+                    .eq('id', editingTextNode.id);
+                if (error) throw error;
+                setNodes(prev => prev.map(n => n.id === editingTextNode.id ? { ...n, ...payload } : n));
+            } else {
+                payload.pos_x = Math.max(50, Math.round((380 - pan.x) / zoom + (nodes.length % 4) * 25));
+                payload.pos_y = Math.max(50, Math.round((240 - pan.y) / zoom + (nodes.length % 4) * 25));
+
+                const { data: createdNode, error } = await supabase
+                    .from('case_board_nodes')
+                    .insert([payload])
+                    .select()
+                    .single();
+                if (error) throw error;
+                if (createdNode) {
+                    setNodes(prev => [...prev, createdNode]);
+                    setSelectedNodeId(createdNode.id);
+                    pushUndoAction({ type: 'add_node', node: createdNode });
+                }
+            }
+
+            setShowTextModal(false);
+        } catch (err) {
+            alert('Error saving text: ' + err.message);
+        } finally {
+            setSubmittingText(false);
+        }
+    };
+
+    // Live-update fontSize / textColor / fontWeight on selected text node
+    const updateTextNodeStyle = (nodeId, updates) => {
+        const target = nodes.find(n => n.id === nodeId);
+        if (!target) return;
+        const extra = parseNodeExtra(target);
+        const nextExtra = { ...extra, ...updates };
+        const nextColor = updates.textColor || extra.textColor || target.color || '#f8fafc';
+        const nextContent = JSON.stringify(nextExtra);
+
+        setNodes(prev => prev.map(n => n.id === nodeId ? { ...n, content: nextContent, color: nextColor } : n));
+
+        setSavingStatus('saving');
+        const timeoutKey = 'text_' + nodeId;
+        if (positionSaveTimeoutsRef.current[timeoutKey]) {
+            clearTimeout(positionSaveTimeoutsRef.current[timeoutKey]);
+        }
+        positionSaveTimeoutsRef.current[timeoutKey] = setTimeout(async () => {
+            try {
+                const { error } = await supabase
+                    .from('case_board_nodes')
+                    .update({ content: nextContent, color: nextColor })
+                    .eq('id', nodeId);
+                if (error) throw error;
+                setSavingStatus('saved');
+            } catch (err) {
+                console.error('Error saving text style:', err);
+                setSavingStatus('error');
+            }
+        }, 300);
     };
 
     // Save Node (Create / Update)
@@ -2537,6 +2675,17 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                         <span>{t('addImageBtn') || 'Añadir Imagen'}</span>
                     </button>
 
+                    {/* Floating Text / Letters Button */}
+                    <button
+                        onClick={() => openTextModal(null)}
+                        className="login-button btn-secondary"
+                        style={{ width: 'auto', padding: '0.35rem 0.75rem', fontSize: '0.82rem', borderColor: '#facc15', color: '#fef08a', display: 'flex', alignItems: 'center', gap: '6px' }}
+                        title="Añadir letras, palabras o títulos sueltos en la pizarra"
+                    >
+                        <BoardIcon name="text" size={13} color="#fef08a" />
+                        <span>{t('addTextBtn') || 'Añadir Texto'}</span>
+                    </button>
+
                     {/* New Card Modal Button */}
                     <button
                         onClick={() => openNodeModal(null)}
@@ -2788,6 +2937,98 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                                 <span>{parseNodeExtra(selectedElement).height || 260}px</span>
                             </div>
                         )}
+
+                        {selectedElement.category === 'text' && (() => {
+                            const tExtra = parseNodeExtra(selectedElement);
+                            const currentSize = tExtra.fontSize || 32;
+                            const currentColor = tExtra.textColor || selectedElement.color || '#f8fafc';
+                            const isBold = tExtra.fontWeight !== 400;
+                            return (
+                                <>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                        <span>Tamaño:</span>
+                                        <input
+                                            type="range"
+                                            min="12"
+                                            max="140"
+                                            value={currentSize}
+                                            onChange={e => updateTextNodeStyle(selectedElement.id, { fontSize: parseInt(e.target.value) })}
+                                            style={{ accentColor: '#eab308', cursor: 'pointer', width: '85px' }}
+                                        />
+                                        <span style={{ minWidth: '34px' }}>{currentSize}px</span>
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                        <span>Color:</span>
+                                        {['#f8fafc', '#ef4444', '#facc15', '#38bdf8', '#4ade80', '#c084fc', '#fb923c'].map(hex => (
+                                            <button
+                                                key={hex}
+                                                type="button"
+                                                onClick={() => updateTextNodeStyle(selectedElement.id, { textColor: hex })}
+                                                style={{
+                                                    width: '16px',
+                                                    height: '16px',
+                                                    borderRadius: '50%',
+                                                    background: hex,
+                                                    border: currentColor.toLowerCase() === hex ? '2px solid #ffffff' : '1px solid rgba(255,255,255,0.25)',
+                                                    cursor: 'pointer',
+                                                    padding: 0,
+                                                    boxShadow: currentColor.toLowerCase() === hex ? '0 0 6px #ffffff' : 'none'
+                                                }}
+                                                title={`Color ${hex}`}
+                                            />
+                                        ))}
+                                        <input
+                                            type="color"
+                                            value={currentColor.startsWith('#') ? currentColor : '#f8fafc'}
+                                            onChange={e => updateTextNodeStyle(selectedElement.id, { textColor: e.target.value })}
+                                            style={{ width: '22px', height: '20px', padding: 0, border: '1px solid rgba(255,255,255,0.25)', borderRadius: '4px', background: 'transparent', cursor: 'pointer' }}
+                                            title="Elegir color personalizado"
+                                        />
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => updateTextNodeStyle(selectedElement.id, { fontWeight: isBold ? 400 : 800 })}
+                                        style={{
+                                            background: isBold ? 'rgba(250, 204, 21, 0.25)' : 'rgba(255, 255, 255, 0.08)',
+                                            border: `1px solid ${isBold ? '#facc15' : 'rgba(255, 255, 255, 0.2)'}`,
+                                            color: isBold ? '#fef08a' : '#cbd5e1',
+                                            padding: '0.2rem 0.5rem',
+                                            borderRadius: '4px',
+                                            fontSize: '0.75rem',
+                                            fontWeight: 800,
+                                            cursor: 'pointer'
+                                        }}
+                                        title="Alternar Negrita"
+                                    >
+                                        B
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => openTextModal(selectedElement)}
+                                        style={{
+                                            background: 'rgba(250, 204, 21, 0.18)',
+                                            border: '1px solid #facc15',
+                                            color: '#fef08a',
+                                            padding: '0.2rem 0.55rem',
+                                            borderRadius: '4px',
+                                            fontSize: '0.74rem',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '4px'
+                                        }}
+                                        title="Editar texto"
+                                    >
+                                        <BoardIcon name="edit" size={11} color="#fef08a" />
+                                        <span>Editar</span>
+                                    </button>
+                                </>
+                            );
+                        })()}
                     </div>
 
                     {/* Quick Action Buttons */}
@@ -3332,6 +3573,128 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                         const cardWidth = node.width || (node.category === 'todo' ? 320 : 260);
                         const extra = parseNodeExtra(node);
                         const isLocked = !!extra.isLocked;
+
+                        // 0. Standalone Floating Text / Letters Rendering
+                        if (node.category === 'text') {
+                            const fontSize = extra.fontSize || 32;
+                            const txtColor = extra.textColor || node.color || '#f8fafc';
+                            const fontWeight = extra.fontWeight || 800;
+
+                            return (
+                                <div
+                                    key={node.id}
+                                    className="whiteboard-card"
+                                    onMouseDown={(e) => handleNodeMouseDown(e, node.id)}
+                                    onDoubleClick={(e) => {
+                                        e.stopPropagation();
+                                        if (toolMode === 'move') openTextModal(node);
+                                    }}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (toolMode === 'pencil' || toolMode === 'eraser') return;
+                                        if (connectingSourceId) {
+                                            if (connectingSourceId !== node.id) {
+                                                setPendingTargetId(node.id);
+                                                setShowLinkLabelModal(true);
+                                            }
+                                        } else {
+                                            setSelectedNodeId(node.id);
+                                        }
+                                    }}
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${node.pos_x}px`,
+                                        top: `${node.pos_y}px`,
+                                        width: `${cardWidth}px`,
+                                        minHeight: `${Math.max(36, Math.round(fontSize * 1.25))}px`,
+                                        zIndex: isSource ? 35 : isSelected ? 30 : draggingNodeId === node.id ? 25 : (extra.zIndex || 5),
+                                        cursor: isLocked ? 'default' : connectingSourceId ? 'pointer' : toolMode === 'eraser' ? 'cell' : draggingNodeId === node.id ? 'grabbing' : 'grab',
+                                        border: isSource
+                                            ? '2px solid #ef4444'
+                                            : isSelected
+                                                ? '1.5px dashed #eab308'
+                                                : '1.5px dashed transparent',
+                                        borderRadius: '8px',
+                                        background: isSelected ? 'rgba(15, 23, 42, 0.25)' : 'transparent',
+                                        padding: '4px 8px',
+                                        overflow: 'visible',
+                                        userSelect: 'none',
+                                        transition: isResizing || draggingNodeId === node.id ? 'none' : 'border-color 0.2s ease, background 0.2s ease'
+                                    }}
+                                    title="Doble clic para editar texto, tamaño y color"
+                                >
+                                    <div
+                                        style={{
+                                            fontSize: `${fontSize}px`,
+                                            color: txtColor,
+                                            fontWeight: fontWeight,
+                                            lineHeight: 1.15,
+                                            whiteSpace: 'pre-wrap',
+                                            wordBreak: 'break-word',
+                                            textShadow: '0 2px 10px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.95)',
+                                            pointerEvents: 'none'
+                                        }}
+                                    >
+                                        {node.title}
+                                    </div>
+
+                                    {isLocked && (
+                                        <div
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleToggleLockNode(node.id);
+                                            }}
+                                            title="Texto fijado. Clic para desfijar."
+                                            style={{
+                                                position: 'absolute',
+                                                top: '-10px',
+                                                right: '-10px',
+                                                background: 'rgba(15, 23, 42, 0.92)',
+                                                border: '1.5px solid #eab308',
+                                                borderRadius: '6px',
+                                                padding: '2px 6px',
+                                                color: '#fef08a',
+                                                fontSize: '0.68rem',
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                                zIndex: (extra.zIndex || 5) + 20,
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '3px'
+                                            }}
+                                        >
+                                            <BoardIcon name="lock" size={10} color="#fef08a" />
+                                        </div>
+                                    )}
+
+                                    {isSelected && toolMode === 'move' && !isLocked && (
+                                        <>
+                                            {RESIZE_HANDLES.map(h => (
+                                                <div
+                                                    key={h.dir}
+                                                    onMouseDown={e => handleResizeMouseDown(e, node.id, h.dir)}
+                                                    style={{
+                                                        position: 'absolute',
+                                                        top: h.top,
+                                                        bottom: h.bottom,
+                                                        left: h.left,
+                                                        right: h.right,
+                                                        width: '12px',
+                                                        height: '12px',
+                                                        backgroundColor: '#ffffff',
+                                                        border: '2px solid #eab308',
+                                                        borderRadius: '50%',
+                                                        cursor: h.cursor,
+                                                        boxShadow: '0 0 8px rgba(234, 179, 8, 0.9)',
+                                                        zIndex: (extra.zIndex || 5) + 50
+                                                    }}
+                                                />
+                                            ))}
+                                        </>
+                                    )}
+                                </div>
+                            );
+                        }
 
                         // 1. Standalone Image Element Rendering (SEB Tactical Style with Real Dimensions & Dynamic Squashing/Resizing)
                         if (node.category === 'image') {
@@ -4177,7 +4540,7 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                                         value={nodeCategory}
                                         onChange={e => setNodeCategory(e.target.value)}
                                     >
-                                        {Object.keys(CATEGORY_CONFIG).filter(k => k !== 'drawing').map(catKey => (
+                                        {Object.keys(CATEGORY_CONFIG).filter(k => k !== 'drawing' && k !== 'text').map(catKey => (
                                             <option key={catKey} value={catKey}>
                                                 {CATEGORY_CONFIG[catKey].icon} {t(CATEGORY_CONFIG[catKey].label)}
                                             </option>
@@ -4356,6 +4719,168 @@ export default function CaseWhiteboard({ caseId = null, isIA = false, isGang = f
                                 </button>
                                 <button type="submit" className="login-button" style={{ width: 'auto' }}>
                                     {language === 'es' ? 'Unir con Hilo Rojo' : 'Connect with Red Thread'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Add / Edit Floating Text & Letters */}
+            {showTextModal && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 9999,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+                }}>
+                    <div style={{
+                        background: '#1e293b', border: '1px solid var(--accent-gold)', borderRadius: '14px',
+                        width: '100%', maxWidth: '480px', padding: '1.5rem',
+                        boxShadow: '0 24px 60px rgba(0,0,0,0.7)'
+                    }}>
+                        <h3 style={{ margin: '0 0 1rem 0', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '0.6rem' }}>
+                            <BoardIcon name="text" size={16} color="var(--accent-gold)" />
+                            <span>{editingTextNode ? 'Editar Texto en Pizarra' : 'Añadir Texto / Letras Sueltas'}</span>
+                        </h3>
+                        <form onSubmit={handleSaveTextNode}>
+                            <div style={{ marginBottom: '1rem' }}>
+                                <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                                    Texto o Letra *
+                                </label>
+                                <textarea
+                                    className="form-input"
+                                    rows="3"
+                                    value={textValue}
+                                    onChange={e => setTextValue(e.target.value)}
+                                    placeholder="Escribe una letra, palabra o título..."
+                                    autoFocus
+                                    required
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '1rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                                    <label style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                        Tamaño: <strong style={{ color: '#fff' }}>{textFontSize}px</strong>
+                                    </label>
+                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                        {[18, 28, 42, 64, 96].map(sz => (
+                                            <button
+                                                key={sz}
+                                                type="button"
+                                                onClick={() => setTextFontSize(sz)}
+                                                style={{
+                                                    padding: '2px 7px',
+                                                    fontSize: '0.72rem',
+                                                    borderRadius: '5px',
+                                                    cursor: 'pointer',
+                                                    background: textFontSize === sz ? 'rgba(234, 179, 8, 0.3)' : 'rgba(255,255,255,0.06)',
+                                                    border: `1px solid ${textFontSize === sz ? '#eab308' : 'rgba(255,255,255,0.15)'}`,
+                                                    color: textFontSize === sz ? '#fef08a' : '#cbd5e1',
+                                                    fontWeight: 700
+                                                }}
+                                            >
+                                                {sz}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <input
+                                    type="range"
+                                    min="12"
+                                    max="140"
+                                    value={textFontSize}
+                                    onChange={e => setTextFontSize(parseInt(e.target.value))}
+                                    style={{ width: '100%', accentColor: '#eab308', cursor: 'pointer' }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                                        Color
+                                    </label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                        {['#f8fafc', '#ef4444', '#facc15', '#38bdf8', '#4ade80', '#c084fc', '#fb923c', '#f472b6'].map(hex => (
+                                            <button
+                                                key={hex}
+                                                type="button"
+                                                onClick={() => setTextColor(hex)}
+                                                style={{
+                                                    width: '22px',
+                                                    height: '22px',
+                                                    borderRadius: '50%',
+                                                    background: hex,
+                                                    border: textColor.toLowerCase() === hex ? '2.5px solid #ffffff' : '1px solid rgba(255,255,255,0.25)',
+                                                    cursor: 'pointer',
+                                                    boxShadow: textColor.toLowerCase() === hex ? '0 0 8px rgba(255,255,255,0.8)' : 'none'
+                                                }}
+                                            />
+                                        ))}
+                                        <input
+                                            type="color"
+                                            value={textColor.startsWith('#') ? textColor : '#f8fafc'}
+                                            onChange={e => setTextColor(e.target.value)}
+                                            style={{ width: '28px', height: '24px', padding: 0, border: '1px solid rgba(255,255,255,0.25)', borderRadius: '4px', background: 'transparent', cursor: 'pointer' }}
+                                            title="Color personalizado"
+                                        />
+                                    </div>
+                                </div>
+
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.85rem', color: '#e2e8f0', fontWeight: 700, marginTop: '14px' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={textBold}
+                                        onChange={e => setTextBold(e.target.checked)}
+                                        style={{ width: '16px', height: '16px', accentColor: '#eab308', cursor: 'pointer' }}
+                                    />
+                                    <span>Negrita</span>
+                                </label>
+                            </div>
+
+                            {/* Live Preview */}
+                            <div style={{
+                                background: 'rgba(15, 23, 42, 0.75)',
+                                border: '1px dashed rgba(255,255,255,0.18)',
+                                borderRadius: '8px',
+                                padding: '0.75rem 1rem',
+                                marginBottom: '1.25rem',
+                                minHeight: '64px',
+                                maxHeight: '140px',
+                                overflow: 'auto',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                            }}>
+                                <span style={{
+                                    fontSize: `${Math.min(textFontSize, 56)}px`,
+                                    color: textColor,
+                                    fontWeight: textBold ? 800 : 400,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word',
+                                    textAlign: 'center',
+                                    textShadow: '0 2px 8px rgba(0,0,0,0.9)'
+                                }}>
+                                    {textValue || 'Vista previa'}
+                                </span>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+                                <button
+                                    type="button"
+                                    className="login-button btn-secondary"
+                                    onClick={() => setShowTextModal(false)}
+                                    style={{ width: 'auto' }}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="login-button"
+                                    disabled={submittingText}
+                                    style={{ width: 'auto' }}
+                                >
+                                    {submittingText ? 'Guardando...' : (editingTextNode ? 'Guardar Cambios' : 'Añadir a Pizarra')}
                                 </button>
                             </div>
                         </form>
