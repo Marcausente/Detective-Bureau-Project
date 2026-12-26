@@ -1469,7 +1469,7 @@ function SEB() {
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', color: '#cbd5e1' }}>
                 <div style={{ textAlign: 'center' }}>
                     <div className="spinner" style={{ margin: '0 auto 1rem', width: '36px', height: '36px', border: '3px solid rgba(255,255,255,0.1)', borderTopColor: '#eab308', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
-                    <p style={{ fontSize: '0.9rem', color: '#94a3b8' }}>{language === 'es' ? 'Cargando credenciales de SEB...' : 'Loading SEB credentials...'}</p>
+                    <p style={{ fontSize: '0.9rem', color: '#94a3b8' }}>{language === 'es' ? 'Cargando credenciales del grupo táctico...' : 'Loading tactical unit credentials...'}</p>
                 </div>
             </div>
         );

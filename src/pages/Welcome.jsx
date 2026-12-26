@@ -74,7 +74,7 @@ function Welcome() {
                     } else if (hasIA) {
                         targetRoute = '/internal-affairs';
                     } else if (hasSEB) {
-                        targetRoute = '/seb';
+                        targetRoute = '/tactic';
                     } else if (hasASD) {
                         targetRoute = '/air-support';
                     } else if (hasDOJ) {

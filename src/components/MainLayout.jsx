@@ -192,7 +192,7 @@ const getShortLabel = (path, fullName, branding = {}, isLSSD = false) => {
         case '/internal-affairs/publicacion-faltas': return `Publicación Faltas (${branding?.ia_nav_label || 'IA'})`;
         case '/internal-affairs/configuracion': return `Configuración (${branding?.ia_nav_label || 'IA'})`;
         case '/doj': return 'DOJ';
-        case '/seb': return branding?.seb_nav_label || 'SEB';
+        case '/tactic': return branding?.seb_nav_label || 'SEB';
         case '/air-support': return branding?.asd_nav_label || 'Air Support';
         case '/undercover': return branding?.undercover_nav_label || 'Undercover';
         case '/coordination': return branding?.coordination_nav_label || 'Coordinación';
@@ -408,7 +408,7 @@ function MainLayout() {
         }
 
         // SEB: división SEB
-        if (pathname.startsWith('/seb')) {
+        if (pathname.startsWith('/tactic') || pathname.startsWith('/seb')) {
             return hasSEBAccess;
         }
 
@@ -471,7 +471,7 @@ function MainLayout() {
             } else if (hasIAAccess) {
                 navigate('/internal-affairs');
             } else if (hasSEBAccess) {
-                navigate('/seb');
+                navigate('/tactic');
             } else if (hasASDAccess) {
                 navigate('/air-support');
             } else if (hasDOJAccess) {
@@ -511,7 +511,7 @@ function MainLayout() {
         { name: t('narcotics') || 'Narcóticos', path: '/narcotics' },
         { name: t('internalAffairs'), path: '/internal-affairs' },
         { name: t('doj'), path: '/doj' },
-        { name: t('seb'), path: '/seb' },
+        { name: t('seb'), path: '/tactic' },
         { name: t('airSupport') || 'Air Support', path: '/air-support' },
         { name: t('undercover') || 'Undercover', path: '/undercover' },
         { name: branding?.coordination_nav_label || t('coordination'), path: '/coordination' },
@@ -541,7 +541,7 @@ function MainLayout() {
         ...(hasIAAccess && !hasDBAccess ? [] : ['/internal-affairs']),
         ...(hasDOJAccess && !hasDBAccess ? [] : ['/doj']),
         ...(hasASDAccess && !hasDBAccess ? [] : ['/air-support']),
-        ...(hasSEBAccess && !hasDBAccess ? [] : ['/seb']),
+        ...(hasSEBAccess && !hasDBAccess ? [] : ['/tactic']),
         ...(hasComandanciaAccess && !hasDBAccess ? [] : ['/comandancia']),
         '/undercover',
         '/coordination',

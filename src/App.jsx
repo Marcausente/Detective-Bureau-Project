@@ -116,7 +116,8 @@ function App() {
             <Route path="/doj/sanctions/:id" element={<DOJSanctionProfile />} />
             <Route path="/doj/licenses" element={<DOJLicenses />} />
             <Route path="/doj/licenses/:id" element={<DOJLicenseProfile />} />
-            <Route path="/seb" element={<SEB />} />
+            <Route path="/tactic" element={<SEB />} />
+            <Route path="/seb" element={<Navigate to="/tactic" replace />} />
             <Route path="/air-support" element={<AirSupport />} />
             <Route path="/undercover" element={<Undercover />} />
             <Route path="/asd" element={<Navigate to="/air-support" replace />} />
