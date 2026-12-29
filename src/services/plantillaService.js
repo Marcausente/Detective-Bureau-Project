@@ -912,7 +912,7 @@ export async function fetchPlantillaAgents() {
             .eq('key', 'plantilla_agents')
             .maybeSingle();
 
-        if (!error && appData) {
+        if (!appError && appData) {
             const parsed = parseSettingsArray(appData.value);
             if (parsed !== null && parsed.length > 0) {
                 const todayStr = new Date().toISOString().split('T')[0];
