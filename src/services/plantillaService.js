@@ -919,6 +919,18 @@ export async function fetchPlantillaAgents() {
                 let needsAbsencePersist = false;
                 const sanitized = parsed.map(item => {
                     if (item.is_divider) return item;
+                    if (item.notes && typeof item.notes === 'string' && item.notes.startsWith('{"is_divider":true')) {
+                        try {
+                            const meta = JSON.parse(item.notes);
+                            return {
+                                ...item,
+                                is_divider: true,
+                                title: meta.title || item.title || item.nombre,
+                                color: meta.color || item.color || '#3b82f6',
+                                icon: meta.icon || item.icon || '📁'
+                            };
+                        } catch (e) { /* ignore */ }
+                    }
                     let updatedItem = item;
                     // Auto-repair: if flagged as placeholder but has real identity, clear placeholder flag
                     if (updatedItem.is_placeholder && !isPlaceholderAgent(updatedItem)) {

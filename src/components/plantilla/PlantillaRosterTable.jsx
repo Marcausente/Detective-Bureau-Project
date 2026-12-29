@@ -1439,7 +1439,7 @@ export default function PlantillaRosterTable({
 
                                                 {/* Spanning cell for section banner */}
                                                 <td
-                                                    colSpan={14 + divisions.length}
+                                                    colSpan={15 + divisions.length}
                                                     style={{ padding: '3px 10px' }}
                                                 >
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
