@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, Clock, AlertTriangle, CheckCircle2, Search, User, FileText, ArrowLeft } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useTheme } from '../contexts/ThemeContext';
+import { sendAbsenceToDiscord } from '../utils/discordWebhook';
 import '../index.css';
 
 export default function PublicAusencias() {
@@ -127,14 +128,29 @@ export default function PublicAusencias() {
 
             if (error) throw error;
 
+            const resolvedAgentName = data?.agent_name || `${selectedAgent.nombre} ${selectedAgent.apellido}`.trim();
+            const activatedNow = Boolean(data?.activated_now);
+
+            // Enviar notificación al webhook de Discord configurado en Comandancia (no bloqueante)
+            sendAbsenceToDiscord({
+                agentName: resolvedAgentName,
+                noPlaca: selectedAgent.no_placa,
+                rankName: selectedAgent.rank_name,
+                startDate,
+                endDate,
+                days: durationDays,
+                reason: reason.trim(),
+                activatedNow
+            }).catch(err => console.warn('Absence Discord webhook warning:', err));
+
             setSubmittedInfo({
-                agentName: data?.agent_name || `${selectedAgent.nombre} ${selectedAgent.apellido}`.trim(),
+                agentName: resolvedAgentName,
                 noPlaca: selectedAgent.no_placa,
                 startDate,
                 endDate,
                 days: durationDays,
                 reason: reason.trim(),
-                activatedNow: Boolean(data?.activated_now)
+                activatedNow
             });
         } catch (err) {
             console.error('Error submitting absence:', err);

@@ -4152,4 +4152,246 @@ export async function sendFeedbackToDiscord(feedbackData) {
     }
 }
 
+// =====================================================================
+// 13. COMANDANCIA AUSENCIAS (ABSENCES) DISCORD WEBHOOK FUNCTIONS
+// =====================================================================
+const LOCAL_STORAGE_KEY_COMANDANCIA_ABSENCES = 'discord_comandancia_absences_webhook_cfg_v1';
+export const DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME = 'Comandancia • Registro de Ausencias';
+export const DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG = '📅 **Nueva Ausencia Solicitada**. Un agente de la plantilla ha registrado una ausencia temporal.';
+
+export async function getDiscordAbsencesWebhookConfig() {
+    try {
+        const cached = localStorage.getItem(LOCAL_STORAGE_KEY_COMANDANCIA_ABSENCES);
+        let config = null;
+        if (cached) {
+            try { config = JSON.parse(cached); } catch (e) { /* ignore */ }
+        }
+
+        const { data: directData } = await supabase
+            .from('app_settings')
+            .select('key, value')
+            .in('key', [
+                'discord_absences_webhook_url',
+                'discord_absences_webhook_enabled',
+                'discord_absences_webhook_role_ping',
+                'discord_absences_webhook_bot_name',
+                'discord_absences_webhook_bot_avatar',
+                'discord_absences_webhook_custom_msg'
+            ]);
+
+        if (directData && directData.length > 0) {
+            const map = {};
+            directData.forEach(r => { map[r.key] = r.value; });
+            const directConfig = {
+                webhookUrl: map['discord_absences_webhook_url'] || '',
+                enabled: map['discord_absences_webhook_enabled'] === 'true',
+                rolePing: map['discord_absences_webhook_role_ping'] || '',
+                botName: map['discord_absences_webhook_bot_name'] || DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+                botAvatar: map['discord_absences_webhook_bot_avatar'] || '',
+                customMsg: map['discord_absences_webhook_custom_msg'] || DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG
+            };
+            localStorage.setItem(LOCAL_STORAGE_KEY_COMANDANCIA_ABSENCES, JSON.stringify(directConfig));
+            return directConfig;
+        }
+
+        if (config) return config;
+
+        return {
+            webhookUrl: '',
+            enabled: false,
+            rolePing: '',
+            botName: DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+            botAvatar: '',
+            customMsg: DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG
+        };
+    } catch (err) {
+        console.error('Error in getDiscordAbsencesWebhookConfig:', err);
+        return {
+            webhookUrl: '',
+            enabled: false,
+            rolePing: '',
+            botName: DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+            botAvatar: '',
+            customMsg: DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG
+        };
+    }
+}
+
+export async function saveDiscordAbsencesWebhookConfig(config) {
+    try {
+        const updates = [
+            { key: 'discord_absences_webhook_url', value: config.webhookUrl || '' },
+            { key: 'discord_absences_webhook_enabled', value: config.enabled ? 'true' : 'false' },
+            { key: 'discord_absences_webhook_role_ping', value: config.rolePing || '' },
+            { key: 'discord_absences_webhook_bot_name', value: config.botName || DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME },
+            { key: 'discord_absences_webhook_bot_avatar', value: config.botAvatar || '' },
+            { key: 'discord_absences_webhook_custom_msg', value: config.customMsg || DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG }
+        ];
+        const { error: directError } = await supabase.from('app_settings').upsert(updates, { onConflict: 'key' });
+        if (directError) throw directError;
+
+        localStorage.setItem(LOCAL_STORAGE_KEY_COMANDANCIA_ABSENCES, JSON.stringify({
+            webhookUrl: config.webhookUrl || '',
+            enabled: !!config.enabled,
+            rolePing: config.rolePing || '',
+            botName: config.botName || DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+            botAvatar: config.botAvatar || '',
+            customMsg: config.customMsg || DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG
+        }));
+
+        return { success: true };
+    } catch (err) {
+        console.error('Error in saveDiscordAbsencesWebhookConfig:', err);
+        return { success: false, error: err.message };
+    }
+}
+
+export async function testDiscordAbsencesWebhook(customConfig = null) {
+    const config = customConfig || await getDiscordAbsencesWebhookConfig();
+    const targetUrl = config.webhookUrl ? config.webhookUrl.trim() : '';
+
+    if (!targetUrl || !targetUrl.startsWith('https://')) {
+        throw new Error('La URL del webhook debe ser válida y comenzar con https://');
+    }
+
+    const botName = config.botName?.trim() || DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME;
+    const botAvatar = config.botAvatar?.trim() || undefined;
+    const formattedPing = formatRoleMention(config.rolePing || '');
+
+    const embed = {
+        title: '📅 PRUEBA DE CONEXIÓN: AUSENCIAS DE PLANTILLA',
+        description: '✅ **Webhook configurado correctamente.**\nCada vez que un agente registre una ausencia desde `/ausencias`, se enviará un aviso automático a este canal.',
+        color: 0x38bdf8,
+        fields: [
+            { name: '👮 Agente de Ejemplo', value: '#104 Marcus Wright (Detective II)', inline: true },
+            { name: '📆 Periodo de Ausencia', value: '2026-12-29 → 2027-01-03 (6 días)', inline: true },
+            { name: '🏷️ Estado en Plantilla', value: '🏖️ Vacaciones', inline: true },
+            { name: '📝 Motivo', value: 'Viaje familiar programado fuera de la ciudad.', inline: false }
+        ],
+        footer: {
+            text: 'Comandancia General • Control de Ausencias • Notificaciones Automáticas',
+            icon_url: botAvatar || undefined
+        },
+        timestamp: new Date().toISOString()
+    };
+
+    const payload = {
+        username: botName,
+        avatar_url: botAvatar || undefined,
+        content: formattedPing ? `${formattedPing} 🔔 **Prueba de Conexión de Ausencias**` : undefined,
+        allowed_mentions: { parse: ['roles', 'users', 'everyone'] },
+        embeds: [embed]
+    };
+
+    const response = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        let errText = '';
+        try {
+            const errJson = await response.json();
+            errText = errJson.message || JSON.stringify(errJson);
+        } catch (e) {
+            errText = `HTTP Error ${response.status} (${response.statusText})`;
+        }
+        throw new Error(`Discord rechazó el webhook: ${errText}`);
+    }
+
+    return { success: true };
+}
+
+export async function sendAbsenceToDiscord(absenceData) {
+    try {
+        const config = await getDiscordAbsencesWebhookConfig();
+        if (!config.enabled) {
+            return { skipped: true, reason: 'Webhook disabled in config' };
+        }
+
+        const targetUrl = config.webhookUrl ? config.webhookUrl.trim() : '';
+        if (!targetUrl || !targetUrl.startsWith('https://')) {
+            return { skipped: true, reason: 'Invalid or missing webhook URL' };
+        }
+
+        const botName = config.botName?.trim() || DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME;
+        const botAvatar = config.botAvatar?.trim() || undefined;
+        const formattedPing = formatRoleMention(config.rolePing || '');
+
+        const agentName = absenceData.agentName || 'Agente';
+        const noPlaca = absenceData.noPlaca ? `#${absenceData.noPlaca} ` : '';
+        const rankName = absenceData.rankName ? ` (${absenceData.rankName})` : '';
+        const startDate = absenceData.startDate || '';
+        const endDate = absenceData.endDate || '';
+        const days = absenceData.days || 1;
+        const reason = (absenceData.reason || '').trim() || 'Sin motivo especificado.';
+        const activatedNow = Boolean(absenceData.activatedNow);
+
+        const embed = {
+            title: `📅 NUEVA AUSENCIA SOLICITADA: ${noPlaca}${agentName.toUpperCase()}`,
+            description: `${config.customMsg || DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG}`,
+            color: 0x38bdf8,
+            fields: [
+                {
+                    name: '👮 Agente',
+                    value: `**${noPlaca}${agentName}**${rankName}`,
+                    inline: true
+                },
+                {
+                    name: '📆 Periodo Solicitado',
+                    value: `**${startDate}** → **${endDate}** (${days} ${days === 1 ? 'día' : 'días'})`,
+                    inline: true
+                },
+                {
+                    name: '🏷️ Estado en Plantilla',
+                    value: activatedNow ? '🏖️ **Vacaciones** (Activo ahora)' : '🗓️ **Programada** (Se activará en la fecha de inicio)',
+                    inline: true
+                },
+                {
+                    name: '📝 Motivo / Nota',
+                    value: reason.length > 1024 ? reason.substring(0, 1020) + '...' : reason,
+                    inline: false
+                }
+            ],
+            footer: {
+                text: 'Comandancia General • Registro Público de Ausencias',
+                icon_url: botAvatar || undefined
+            },
+            timestamp: new Date().toISOString()
+        };
+
+        const payload = {
+            username: botName,
+            avatar_url: botAvatar || undefined,
+            content: formattedPing ? `${formattedPing} 📅 **Nueva Ausencia Solicitada**` : undefined,
+            allowed_mentions: { parse: ['roles', 'users', 'everyone'] },
+            embeds: [embed]
+        };
+
+        const response = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            let errText = '';
+            try {
+                const errJson = await response.json();
+                errText = errJson.message || JSON.stringify(errJson);
+            } catch (e) {
+                errText = `HTTP Error ${response.status} (${response.statusText})`;
+            }
+            console.error('Failed to send Absence to Discord webhook:', errText);
+            return { success: false, error: errText };
+        }
+
+        return { success: true };
+    } catch (err) {
+        console.error('Error in sendAbsenceToDiscord:', err);
+        return { success: false, error: err.message };
+    }
+}
+
 

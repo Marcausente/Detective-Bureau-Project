@@ -9,6 +9,11 @@ import {
     testDiscordFeedbackWebhook,
     DEFAULT_COMANDANCIA_FEEDBACK_BOT_NAME,
     DEFAULT_COMANDANCIA_FEEDBACK_CUSTOM_MSG,
+    getDiscordAbsencesWebhookConfig,
+    saveDiscordAbsencesWebhookConfig,
+    testDiscordAbsencesWebhook,
+    DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+    DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG,
     sendIASanctionToDiscord,
     getIASanctionBanners
 } from '../utils/discordWebhook';
@@ -71,6 +76,21 @@ export default function Comandancia() {
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [webhookNotice, setWebhookNotice] = useState(null);
     const [webhookError, setWebhookError] = useState(null);
+
+    // Discord Webhook State (Ausencias)
+    const [showAbsencesWebhookModal, setShowAbsencesWebhookModal] = useState(false);
+    const [absencesWebhookConfig, setAbsencesWebhookConfig] = useState({
+        webhookUrl: '',
+        enabled: false,
+        rolePing: '',
+        botName: DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME,
+        botAvatar: '',
+        customMsg: DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG
+    });
+    const [savingAbsencesWebhook, setSavingAbsencesWebhook] = useState(false);
+    const [testingAbsencesWebhook, setTestingAbsencesWebhook] = useState(false);
+    const [absencesWebhookNotice, setAbsencesWebhookNotice] = useState(null);
+    const [absencesWebhookError, setAbsencesWebhookError] = useState(null);
 
     // Sanctions State (Falta Leve Sargentos -> Apartado de Sanciones)
     const [showSanctionModal, setShowSanctionModal] = useState(false);
@@ -550,12 +570,16 @@ export default function Comandancia() {
             // 4. Load Reactions
             await fetchReactions();
 
-            // 5. Load Discord Feedback Webhook Config
+            // 5. Load Discord Feedback & Ausencias Webhook Configs
             try {
-                const wConfig = await getDiscordFeedbackWebhookConfig();
+                const [wConfig, absWConfig] = await Promise.all([
+                    getDiscordFeedbackWebhookConfig(),
+                    getDiscordAbsencesWebhookConfig()
+                ]);
                 if (wConfig) setWebhookConfig(wConfig);
+                if (absWConfig) setAbsencesWebhookConfig(absWConfig);
             } catch (wErr) {
-                console.warn('Error loading feedback webhook config:', wErr);
+                console.warn('Error loading webhook configs:', wErr);
             }
 
             // 6. Load Officers list for Sanction autocompletion
@@ -632,6 +656,41 @@ export default function Comandancia() {
             setWebhookError('Fallo en la prueba del webhook: ' + err.message);
         } finally {
             setTestingWebhook(false);
+        }
+    };
+
+    const handleSaveAbsencesWebhook = async (e) => {
+        e.preventDefault();
+        setSavingAbsencesWebhook(true);
+        setAbsencesWebhookNotice(null);
+        setAbsencesWebhookError(null);
+        try {
+            const res = await saveDiscordAbsencesWebhookConfig(absencesWebhookConfig);
+            if (res.success) {
+                setAbsencesWebhookNotice('✅ Configuración del Webhook de Ausencias guardada exitosamente.');
+                setTimeout(() => setAbsencesWebhookNotice(null), 4000);
+            } else {
+                setAbsencesWebhookError('Error al guardar: ' + res.error);
+            }
+        } catch (err) {
+            setAbsencesWebhookError(err.message);
+        } finally {
+            setSavingAbsencesWebhook(false);
+        }
+    };
+
+    const handleTestAbsencesWebhook = async () => {
+        setTestingAbsencesWebhook(true);
+        setAbsencesWebhookNotice(null);
+        setAbsencesWebhookError(null);
+        try {
+            await testDiscordAbsencesWebhook(absencesWebhookConfig);
+            setAbsencesWebhookNotice('✅ ¡Mensaje de prueba de Ausencias enviado con éxito a Discord!');
+            setTimeout(() => setAbsencesWebhookNotice(null), 4500);
+        } catch (err) {
+            setAbsencesWebhookError('Fallo en la prueba del webhook: ' + err.message);
+        } finally {
+            setTestingAbsencesWebhook(false);
         }
     };
 
@@ -1273,6 +1332,30 @@ export default function Comandancia() {
                     }}>
                         {feedbacks.length}
                     </span>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setShowAbsencesWebhookModal(true)}
+                    style={{
+                        marginLeft: 'auto',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.38)',
+                        color: '#bae6fd',
+                        padding: '0.5rem 1rem',
+                        borderRadius: '12px',
+                        fontWeight: 800,
+                        fontSize: '0.82rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        transition: 'all 0.15s ease'
+                    }}
+                    title="Configurar Webhook de Discord para avisos automáticos del formulario público /ausencias"
+                >
+                    <span>📅</span>
+                    <span>Webhook Discord (Ausencias)</span>
                 </button>
             </div>
 
@@ -3438,6 +3521,320 @@ export default function Comandancia() {
                                         }}
                                     >
                                         {savingWebhook ? 'Guardando...' : '💾 Guardar Configuración'}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ================================================================= */}
+            {/* MODAL: CONFIGURACIÓN WEBHOOK DISCORD PARA AUSENCIAS               */}
+            {/* ================================================================= */}
+            {showAbsencesWebhookModal && (
+                <div
+                    className="modal-overlay"
+                    onClick={() => setShowAbsencesWebhookModal(false)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                        backdropFilter: 'blur(12px)',
+                        zIndex: 9999,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '1.5rem'
+                    }}
+                >
+                    <div
+                        className="mac-doc-card"
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: '580px',
+                            maxHeight: '92vh',
+                            overflowY: 'auto',
+                            background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(10, 15, 28, 0.98))',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            borderRadius: '22px',
+                            padding: '2rem',
+                            boxShadow: '0 25px 60px rgba(0, 0, 0, 0.85)'
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
+                            <div>
+                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                    Integración Discord • /ausencias
+                                </div>
+                                <h2 style={{ margin: '0.2rem 0 0 0', fontSize: '1.4rem', fontWeight: 900, color: '#f8fafc' }}>
+                                    📅 Webhook de Ausencias
+                                </h2>
+                                <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+                                    Envía automáticamente un aviso a Discord cuando un agente rellene el formulario público de ausencias.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowAbsencesWebhookModal(false)}
+                                style={{
+                                    background: 'rgba(255,255,255,0.06)',
+                                    border: 'none',
+                                    color: '#94a3b8',
+                                    width: '34px',
+                                    height: '34px',
+                                    borderRadius: '50%',
+                                    cursor: 'pointer',
+                                    fontSize: '1rem'
+                                }}
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {absencesWebhookNotice && (
+                            <div style={{
+                                background: 'rgba(16, 185, 129, 0.15)',
+                                border: '1px solid rgba(16, 185, 129, 0.4)',
+                                color: '#6ee7b7',
+                                padding: '0.85rem 1rem',
+                                borderRadius: '12px',
+                                fontSize: '0.85rem',
+                                fontWeight: 700,
+                                marginBottom: '1.25rem'
+                            }}>
+                                {absencesWebhookNotice}
+                            </div>
+                        )}
+
+                        {absencesWebhookError && (
+                            <div style={{
+                                background: 'rgba(239, 68, 68, 0.15)',
+                                border: '1px solid rgba(239, 68, 68, 0.4)',
+                                color: '#fca5a5',
+                                padding: '0.85rem 1rem',
+                                borderRadius: '12px',
+                                fontSize: '0.85rem',
+                                fontWeight: 700,
+                                marginBottom: '1.25rem'
+                            }}>
+                                ⚠️ {absencesWebhookError}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSaveAbsencesWebhook} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                background: 'rgba(30, 41, 59, 0.65)',
+                                padding: '0.9rem 1.15rem',
+                                borderRadius: '12px',
+                                border: '1px solid rgba(255,255,255,0.08)'
+                            }}>
+                                <div>
+                                    <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#f8fafc' }}>
+                                        Activar Webhook de Ausencias
+                                    </div>
+                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                                        Si está desactivado, las ausencias se guardan en la plantilla sin notificar a Discord.
+                                    </div>
+                                </div>
+                                <label style={{ position: 'relative', display: 'inline-block', width: '48px', height: '26px', cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={absencesWebhookConfig.enabled}
+                                        onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, enabled: e.target.checked }))}
+                                        style={{ opacity: 0, width: 0, height: 0 }}
+                                    />
+                                    <span style={{
+                                        position: 'absolute',
+                                        inset: 0,
+                                        backgroundColor: absencesWebhookConfig.enabled ? '#0ea5e9' : 'rgba(255,255,255,0.2)',
+                                        borderRadius: '26px',
+                                        transition: '0.2s'
+                                    }}>
+                                        <span style={{
+                                            position: 'absolute',
+                                            height: '20px',
+                                            width: '20px',
+                                            left: absencesWebhookConfig.enabled ? '24px' : '3px',
+                                            bottom: '3px',
+                                            backgroundColor: 'white',
+                                            borderRadius: '50%',
+                                            transition: '0.2s'
+                                        }} />
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                    URL del Webhook de Discord *
+                                </label>
+                                <input
+                                    type="url"
+                                    required={absencesWebhookConfig.enabled}
+                                    placeholder="https://discord.com/api/webhooks/..."
+                                    value={absencesWebhookConfig.webhookUrl}
+                                    onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, webhookUrl: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(15, 23, 42, 0.85)',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        padding: '0.75rem 1rem',
+                                        color: '#f8fafc',
+                                        fontSize: '0.88rem',
+                                        fontFamily: 'monospace',
+                                        outline: 'none'
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                    ID de Rol / Ping (Opcional)
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="Ej. 123456789012345678 (o @everyone)"
+                                    value={absencesWebhookConfig.rolePing}
+                                    onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, rolePing: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(15, 23, 42, 0.85)',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        padding: '0.7rem 1rem',
+                                        color: '#f8fafc',
+                                        fontSize: '0.88rem',
+                                        outline: 'none'
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                    Nombre del Bot
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder={DEFAULT_COMANDANCIA_ABSENCES_BOT_NAME}
+                                    value={absencesWebhookConfig.botName}
+                                    onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, botName: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(15, 23, 42, 0.85)',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        padding: '0.7rem 1rem',
+                                        color: '#f8fafc',
+                                        fontSize: '0.88rem',
+                                        outline: 'none'
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                    URL de Avatar del Bot (Opcional)
+                                </label>
+                                <input
+                                    type="url"
+                                    placeholder="https://..."
+                                    value={absencesWebhookConfig.botAvatar}
+                                    onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, botAvatar: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(15, 23, 42, 0.85)',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        padding: '0.7rem 1rem',
+                                        color: '#f8fafc',
+                                        fontSize: '0.88rem',
+                                        outline: 'none'
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                    Mensaje Encabezado Personalizado
+                                </label>
+                                <textarea
+                                    rows={2}
+                                    placeholder={DEFAULT_COMANDANCIA_ABSENCES_CUSTOM_MSG}
+                                    value={absencesWebhookConfig.customMsg}
+                                    onChange={(e) => setAbsencesWebhookConfig(prev => ({ ...prev, customMsg: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(15, 23, 42, 0.85)',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        padding: '0.7rem 1rem',
+                                        color: '#f8fafc',
+                                        fontSize: '0.86rem',
+                                        outline: 'none',
+                                        resize: 'vertical'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    onClick={handleTestAbsencesWebhook}
+                                    disabled={testingAbsencesWebhook || !absencesWebhookConfig.webhookUrl}
+                                    style={{
+                                        background: 'rgba(16, 185, 129, 0.16)',
+                                        border: '1px solid rgba(16, 185, 129, 0.4)',
+                                        color: '#6ee7b7',
+                                        padding: '0.65rem 1.1rem',
+                                        borderRadius: '10px',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 800,
+                                        cursor: (testingAbsencesWebhook || !absencesWebhookConfig.webhookUrl) ? 'not-allowed' : 'pointer',
+                                        opacity: (testingAbsencesWebhook || !absencesWebhookConfig.webhookUrl) ? 0.5 : 1
+                                    }}
+                                >
+                                    {testingAbsencesWebhook ? 'Enviando prueba...' : 'Probar Webhook'}
+                                </button>
+
+                                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAbsencesWebhookModal(false)}
+                                        style={{
+                                            background: 'rgba(255,255,255,0.08)',
+                                            border: '1px solid rgba(255,255,255,0.14)',
+                                            color: '#cbd5e1',
+                                            padding: '0.65rem 1.1rem',
+                                            borderRadius: '10px',
+                                            fontSize: '0.84rem',
+                                            fontWeight: 700,
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={savingAbsencesWebhook}
+                                        style={{
+                                            background: 'linear-gradient(135deg, #0284c7, #2563eb)',
+                                            color: '#ffffff',
+                                            border: 'none',
+                                            padding: '0.65rem 1.4rem',
+                                            borderRadius: '10px',
+                                            fontSize: '0.84rem',
+                                            fontWeight: 800,
+                                            cursor: savingAbsencesWebhook ? 'wait' : 'pointer',
+                                            boxShadow: '0 4px 15px rgba(2, 132, 199, 0.4)'
+                                        }}
+                                    >
+                                        {savingAbsencesWebhook ? 'Guardando...' : '💾 Guardar Configuración'}
                                     </button>
                                 </div>
                             </div>
