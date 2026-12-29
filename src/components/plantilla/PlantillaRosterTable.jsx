@@ -1294,17 +1294,17 @@ export default function PlantillaRosterTable({
                                 </th>
 
                                 {/* Ausencia */}
-                                <th style={{ padding: '3px 4px', color: '#7dd3fc', fontSize: '0.67rem', fontWeight: 800, textTransform: 'uppercase', width: 'auto', minWidth: '145px' }} title="Ausencias registradas desde el formulario público /ausencias">
+                                <th style={{ padding: '3px 3px', color: '#7dd3fc', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', width: '105px', minWidth: '88px', maxWidth: '115px' }} title="Ausencias registradas desde el formulario público /ausencias">
                                     Ausencia
                                 </th>
 
                                 {/* Notas */}
-                                <th style={{ padding: '3px 4px', color: '#cbd5e1', fontSize: '0.67rem', fontWeight: 800, textTransform: 'uppercase', width: 'auto', minWidth: '150px' }}>
+                                <th style={{ padding: '3px 3px', color: '#cbd5e1', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', width: '125px', minWidth: '90px', maxWidth: '140px' }}>
                                     Notas
                                 </th>
 
                                 {/* Actions */}
-                                <th style={{ padding: '3px 1px', textAlign: 'center', color: '#94a3b8', fontSize: '0.62rem', textTransform: 'uppercase', width: '74px', minWidth: '68px' }}>
+                                <th style={{ padding: '3px 2px', textAlign: 'center', color: '#94a3b8', fontSize: '0.62rem', textTransform: 'uppercase', width: '74px', minWidth: '68px', position: 'sticky', right: 0, background: '#1e293b', zIndex: 11, boxShadow: '-4px 0 10px rgba(0, 0, 0, 0.35)' }}>
                                     Acc.
                                 </th>
                             </tr>
@@ -2001,7 +2001,7 @@ export default function PlantillaRosterTable({
 
                                             {/* Ausencia */}
                                             <td
-                                                style={{ padding: '2px 4px', width: 'auto', minWidth: '145px', maxWidth: '210px' }}
+                                                style={{ padding: '2px 3px', width: '105px', minWidth: '88px', maxWidth: '115px', overflow: 'hidden' }}
                                                 title={agent.absence_until ? `Ausencia: ${agent.absence_from || ''} → ${agent.absence_until}${agent.absence_note ? `\nMotivo: ${agent.absence_note}` : ''}` : 'Sin ausencia registrada'}
                                             >
                                                 {agent.absence_until || agent.absence_note ? (
@@ -2035,20 +2035,20 @@ export default function PlantillaRosterTable({
                                             </td>
 
                                             {/* Notas */}
-                                            <td style={{ padding: '2px 4px', width: 'auto', minWidth: '150px' }} title={agent.notes}>
+                                            <td style={{ padding: '2px 3px', width: '125px', minWidth: '90px', maxWidth: '140px', overflow: 'hidden' }} title={agent.notes}>
                                                 <div style={{
                                                     overflow: 'hidden',
                                                     textOverflow: 'ellipsis',
                                                     whiteSpace: 'nowrap',
                                                     color: agent.notes ? '#cbd5e1' : '#475569',
-                                                    fontSize: '0.68rem'
+                                                    fontSize: '0.66rem'
                                                 }}>
                                                     {agent.notes || '—'}
                                                 </div>
                                             </td>
 
                                             {/* Acciones */}
-                                            <td style={{ padding: '2px 1px', textAlign: 'center', width: '74px', minWidth: '68px' }}>
+                                            <td style={{ padding: '2px 2px', textAlign: 'center', width: '74px', minWidth: '68px', position: 'sticky', right: 0, background: '#0f172a', zIndex: 5, boxShadow: '-4px 0 10px rgba(0, 0, 0, 0.35)' }}>
                                                 <div style={{ display: 'inline-flex', gap: '2px', alignItems: 'center' }}>
                                                     <button
                                                         type="button"
