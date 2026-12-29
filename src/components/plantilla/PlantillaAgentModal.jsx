@@ -28,6 +28,9 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
         valoracion: agent?.valoracion || '',
         last_promotion_date: agent?.last_promotion_date ? agent.last_promotion_date.split('T')[0] : '',
         notes: agent?.notes || '',
+        absence_from: agent?.absence_from || '',
+        absence_until: agent?.absence_until || '',
+        absence_note: agent?.absence_note || '',
         avatar_url: agent?.avatar_url || '',
         is_placeholder: isInitialPlaceholder
     });
@@ -878,6 +881,68 @@ export default function PlantillaAgentModal({ agent, agents = [], ranks, divisio
                                     );
                                 })}
                             </div>
+                        </div>
+
+                        {/* Ausencia Programada (independiente de Notas) */}
+                        <div style={{
+                            background: 'rgba(56, 189, 248, 0.06)',
+                            border: '1px solid rgba(56, 189, 248, 0.22)',
+                            borderRadius: '10px',
+                            padding: '0.75rem 0.9rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.55rem'
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <label style={{ fontSize: '0.72rem', fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase', margin: 0 }}>
+                                    Ausencia / Vacaciones Programadas
+                                </label>
+                                {(formData.absence_from || formData.absence_until || formData.absence_note) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData({ ...formData, absence_from: '', absence_until: '', absence_note: '' })}
+                                        style={{
+                                            background: 'rgba(239, 68, 68, 0.14)',
+                                            border: '1px solid rgba(239, 68, 68, 0.35)',
+                                            color: '#fca5a5',
+                                            borderRadius: '6px',
+                                            padding: '2px 8px',
+                                            fontSize: '0.7rem',
+                                            fontWeight: 700,
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Limpiar Ausencia
+                                    </button>
+                                )}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                                <div>
+                                    <span style={{ display: 'block', fontSize: '0.68rem', color: '#94a3b8', marginBottom: '3px' }}>Desde</span>
+                                    <input
+                                        type="date"
+                                        value={formData.absence_from}
+                                        onChange={e => setFormData({ ...formData, absence_from: e.target.value })}
+                                        style={{ width: '100%', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: '7px', padding: '0.4rem 0.6rem', color: '#f8fafc', fontSize: '0.8rem' }}
+                                    />
+                                </div>
+                                <div>
+                                    <span style={{ display: 'block', fontSize: '0.68rem', color: '#94a3b8', marginBottom: '3px' }}>Hasta</span>
+                                    <input
+                                        type="date"
+                                        value={formData.absence_until}
+                                        onChange={e => setFormData({ ...formData, absence_until: e.target.value })}
+                                        style={{ width: '100%', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: '7px', padding: '0.4rem 0.6rem', color: '#f8fafc', fontSize: '0.8rem' }}
+                                    />
+                                </div>
+                            </div>
+                            <input
+                                type="text"
+                                placeholder="Motivo de ausencia (se muestra aparte de Notas Especiales)..."
+                                value={formData.absence_note}
+                                onChange={e => setFormData({ ...formData, absence_note: e.target.value })}
+                                style={{ width: '100%', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: '7px', padding: '0.45rem 0.65rem', color: '#f8fafc', fontSize: '0.8rem' }}
+                            />
                         </div>
 
                         {/* Notes */}

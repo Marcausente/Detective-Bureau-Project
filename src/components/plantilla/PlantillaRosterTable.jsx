@@ -1293,6 +1293,11 @@ export default function PlantillaRosterTable({
                                     F. Asc.
                                 </th>
 
+                                {/* Ausencia */}
+                                <th style={{ padding: '3px 4px', color: '#7dd3fc', fontSize: '0.67rem', fontWeight: 800, textTransform: 'uppercase', width: 'auto', minWidth: '145px' }} title="Ausencias registradas desde el formulario público /ausencias">
+                                    Ausencia
+                                </th>
+
                                 {/* Notas */}
                                 <th style={{ padding: '3px 4px', color: '#cbd5e1', fontSize: '0.67rem', fontWeight: 800, textTransform: 'uppercase', width: 'auto', minWidth: '150px' }}>
                                     Notas
@@ -1308,7 +1313,7 @@ export default function PlantillaRosterTable({
                         <tbody>
                             {filteredAgents.length === 0 ? (
                                 <tr>
-                                    <td colSpan={15 + divisions.length} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94a3b8' }}>
+                                    <td colSpan={16 + divisions.length} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94a3b8' }}>
                                         <div style={{ fontSize: '1.5rem', marginBottom: '0.4rem' }}>📋</div>
                                         <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f8fafc' }}>
                                             No se encontraron agentes en la plantilla con los filtros actuales
@@ -1992,6 +1997,41 @@ export default function PlantillaRosterTable({
                                             {/* Fecha último ascenso */}
                                             <td style={{ padding: '2px 2px', textAlign: 'center', fontSize: '0.64rem', width: '54px', minWidth: '50px', color: agent.last_promotion_date ? '#cbd5e1' : '#64748b' }}>
                                                 {agent.last_promotion_date ? agent.last_promotion_date.split('T')[0].split('-').reverse().slice(0, 2).join('/') : '—'}
+                                            </td>
+
+                                            {/* Ausencia */}
+                                            <td
+                                                style={{ padding: '2px 4px', width: 'auto', minWidth: '145px', maxWidth: '210px' }}
+                                                title={agent.absence_until ? `Ausencia: ${agent.absence_from || ''} → ${agent.absence_until}${agent.absence_note ? `\nMotivo: ${agent.absence_note}` : ''}` : 'Sin ausencia registrada'}
+                                            >
+                                                {agent.absence_until || agent.absence_note ? (
+                                                    <div style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        background: 'rgba(56, 189, 248, 0.1)',
+                                                        border: '1px solid rgba(56, 189, 248, 0.28)',
+                                                        borderRadius: '5px',
+                                                        padding: '1px 5px',
+                                                        fontSize: '0.65rem',
+                                                        color: '#bae6fd',
+                                                        overflow: 'hidden'
+                                                    }}>
+                                                        {agent.absence_until && (
+                                                            <span style={{ fontWeight: 800, color: '#38bdf8', flexShrink: 0 }}>
+                                                                {agent.absence_from ? `${agent.absence_from.split('-').reverse().slice(0, 2).join('/')}-` : 'Hasta '}
+                                                                {agent.absence_until.split('-').reverse().slice(0, 2).join('/')}
+                                                            </span>
+                                                        )}
+                                                        {agent.absence_note && (
+                                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#e2e8f0' }}>
+                                                                {agent.absence_note}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span style={{ color: '#475569', fontSize: '0.68rem' }}>—</span>
+                                                )}
                                             </td>
 
                                             {/* Notas */}

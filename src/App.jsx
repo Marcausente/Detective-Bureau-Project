@@ -50,6 +50,7 @@ import Undercover from './pages/Undercover';
 import Comandancia from './pages/Comandancia';
 import PublicASDFlightLog from './pages/PublicASDFlightLog';
 import PublicFeedback from './pages/PublicFeedback';
+import PublicAusencias from './pages/PublicAusencias';
 import MainLayout from './components/MainLayout';
 import { PresenceProvider } from './contexts/PresenceContext';
 import { ThemeProvider } from './contexts/ThemeContext'; // Import ThemeProvider
@@ -76,6 +77,9 @@ function App() {
           <Route path="/asd-vuelo" element={<PublicASDFlightLog />} />
           <Route path="/feedback" element={<PublicFeedback />} />
           <Route path="/public-feedback" element={<PublicFeedback />} />
+          <Route path="/ausencias" element={<PublicAusencias />} />
+          <Route path="/public-ausencias" element={<PublicAusencias />} />
+          <Route path="/absences" element={<PublicAusencias />} />
 
           {/* Interstitial Route */}
           <Route path="/welcome" element={<Welcome />} />

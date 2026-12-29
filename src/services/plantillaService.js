@@ -912,17 +912,47 @@ export async function fetchPlantillaAgents() {
             .eq('key', 'plantilla_agents')
             .maybeSingle();
 
-        if (!appError && appData) {
+        if (!error && appData) {
             const parsed = parseSettingsArray(appData.value);
             if (parsed !== null && parsed.length > 0) {
+                const todayStr = new Date().toISOString().split('T')[0];
+                let needsAbsencePersist = false;
                 const sanitized = parsed.map(item => {
                     if (item.is_divider) return item;
+                    let updatedItem = item;
                     // Auto-repair: if flagged as placeholder but has real identity, clear placeholder flag
-                    if (item.is_placeholder && !isPlaceholderAgent(item)) {
-                        return { ...item, is_placeholder: false };
+                    if (updatedItem.is_placeholder && !isPlaceholderAgent(updatedItem)) {
+                        updatedItem = { ...updatedItem, is_placeholder: false };
                     }
-                    return item;
+                    // Auto-sync scheduled/expired absences without touching agent.notes
+                    if (updatedItem.absence_until) {
+                        const fromDate = updatedItem.absence_from || '';
+                        const untilDate = updatedItem.absence_until;
+                        if (todayStr > untilDate) {
+                            const nextStatus = updatedItem.activity_status === 'Vacaciones' ? 'Activo' : updatedItem.activity_status;
+                            const { absence_from, absence_until, absence_note, ...rest } = updatedItem;
+                            updatedItem = { ...rest, activity_status: nextStatus };
+                            needsAbsencePersist = true;
+                        } else if ((!fromDate || todayStr >= fromDate) && todayStr <= untilDate && updatedItem.activity_status !== 'Vacaciones') {
+                            updatedItem = { ...updatedItem, activity_status: 'Vacaciones' };
+                            needsAbsencePersist = true;
+                        }
+                    }
+                    return updatedItem;
                 });
+
+                if (needsAbsencePersist) {
+                    supabase
+                        .from('app_settings')
+                        .upsert({
+                            key: 'plantilla_agents',
+                            value: JSON.stringify(sanitized),
+                            updated_at: new Date().toISOString()
+                        })
+                        .then(() => {})
+                        .catch(() => {});
+                }
+
                 return sanitized.sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
             }
         }
