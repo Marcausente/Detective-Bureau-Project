@@ -47,6 +47,7 @@ import Coordination from './pages/Coordination';
 import SEB from './pages/SEB';
 import AirSupport from './pages/AirSupport';
 import Undercover from './pages/Undercover';
+import Trafico from './pages/Trafico';
 import Comandancia from './pages/Comandancia';
 import PublicASDFlightLog from './pages/PublicASDFlightLog';
 import PublicFeedback from './pages/PublicFeedback';
@@ -124,6 +125,7 @@ function App() {
             <Route path="/seb" element={<Navigate to="/tactic" replace />} />
             <Route path="/air-support" element={<AirSupport />} />
             <Route path="/undercover" element={<Undercover />} />
+            <Route path="/trafico" element={<Trafico />} />
             <Route path="/asd" element={<Navigate to="/air-support" replace />} />
             <Route path="/warrants" element={<OrderArchive />} /> {/* Updated Route */}
             <Route path="/profile" element={<Profile />} />

@@ -164,6 +164,14 @@ const getNavIcon = (path) => {
                     <path d="M12 2a4 4 0 0 0-4 4v3h8V6a4 4 0 0 0-4-4z" />
                 </svg>
             );
+        case '/trafico':
+            return (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H7.5a1 1 0 0 0-.8.4L4 11l-1.16.86a1 1 0 0 0-.84.99V16h3" />
+                    <circle cx="6.5" cy="16.5" r="2.5" />
+                    <circle cx="16.5" cy="16.5" r="2.5" />
+                </svg>
+            );
         default:
             return (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -195,6 +203,7 @@ const getShortLabel = (path, fullName, branding = {}, isLSSD = false) => {
         case '/tactic': return branding?.seb_nav_label || 'SEB';
         case '/air-support': return branding?.asd_nav_label || 'Air Support';
         case '/undercover': return branding?.undercover_nav_label || 'Undercover';
+        case '/trafico': return 'Tráfico';
         case '/coordination': return branding?.coordination_nav_label || 'Coordinación';
         case '/admin': return 'Panel Admin';
         default: return fullName;
@@ -368,6 +377,7 @@ function MainLayout() {
     const hasCoordinationAccess = isAdmin || isComisionado || isCoordinador;
     const hasAdminPanelAccess = isAdmin;
     const hasUDAccess = isAdmin || isComisionado || isCoordinador || userDivisions.some(d => ['Undercover', 'Undercover Division', 'UD'].includes(d)) || userSubdivisions.some(d => ['Undercover', 'Undercover Division', 'UD'].includes(d));
+    const hasTraficoAccess = isAdmin || isComisionado || userDivisions.some(d => ['Trafico', 'Tráfico', 'Traffic', 'TED'].includes(d)) || userSubdivisions.some(d => ['Trafico', 'Tráfico', 'Traffic', 'TED'].includes(d));
 
     const isPathAllowed = (pathname) => {
         if (!profile) return false;
@@ -437,6 +447,11 @@ function MainLayout() {
             return hasUDAccess;
         }
 
+        // Tráfico: división Tráfico
+        if (pathname.startsWith('/trafico')) {
+            return hasTraficoAccess;
+        }
+
         // Módulos EXCLUSIVOS de Detective Bureau:
         // Inicio (/dashboard), Documentos (/documentation), Casos (/cases, /cases/:id), Bandas (/gangs),
         // Incidentes (/incidents), Denuncias (/complaints), Mapa (/crimemap), Interrogatorios (/interrogations), Balística (/ballistics)
@@ -484,11 +499,13 @@ function MainLayout() {
                 navigate('/coordination');
             } else if (hasUDAccess) {
                 navigate('/undercover');
+            } else if (hasTraficoAccess) {
+                navigate('/trafico');
             } else {
                 navigate('/personnel');
             }
         }
-    }, [profile, location.pathname, navigate, hasDBAccess, hasComandanciaAccess, hasIAAccess, hasSEBAccess, hasASDAccess, hasDOJAccess, hasWarrantsAccess, hasTrainingAccess, hasCoordinationAccess, hasUDAccess]);
+    }, [profile, location.pathname, navigate, hasDBAccess, hasComandanciaAccess, hasIAAccess, hasSEBAccess, hasASDAccess, hasDOJAccess, hasWarrantsAccess, hasTrainingAccess, hasCoordinationAccess, hasUDAccess, hasTraficoAccess]);
 
     const handleLogout = async () => {
         await supabase.auth.signOut();
@@ -516,6 +533,7 @@ function MainLayout() {
         { name: t('undercover') || 'Undercover', path: '/undercover' },
         { name: branding?.coordination_nav_label || t('coordination'), path: '/coordination' },
         { name: t('comandancia') || 'Comandancia', path: '/comandancia' },
+        { name: t('trafico') || 'Tráfico', path: '/trafico' },
         { name: t('adminPanel'), path: '/admin' },
     ];
 
@@ -545,6 +563,7 @@ function MainLayout() {
         ...(hasComandanciaAccess && !hasDBAccess ? [] : ['/comandancia']),
         '/undercover',
         '/coordination',
+        ...(hasTraficoAccess && !hasDBAccess ? [] : ['/trafico']),
         '/admin'
     ];
 

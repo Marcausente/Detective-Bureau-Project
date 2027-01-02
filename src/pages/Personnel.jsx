@@ -2272,7 +2272,7 @@ function Personnel() {
                                     </div>
                                 ) : (
                                     <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', background: 'rgba(15, 23, 42, 0.65)', padding: '0.75rem', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-                                        {['Detective Bureau', 'Internal Affairs', 'DOJ', 'SEB', 'ASD', 'DTP', 'Gang Unit', 'Undercover', 'Comandancia'].map(divName => (
+                                        {['Detective Bureau', 'Internal Affairs', 'DOJ', 'SEB', 'ASD', 'DTP', 'Gang Unit', 'Undercover', 'Trafico', 'Comandancia'].map(divName => (
                                             <label key={divName} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#f8fafc', fontSize: '0.82rem' }}>
                                                 <input
                                                     type="checkbox"
@@ -2580,7 +2580,7 @@ function Personnel() {
                                         <div style={{ display: 'flex', gap: '6px' }}>
                                             <button
                                                 type="button"
-                                                onClick={() => setDelegationDivisions(['Detective Bureau', 'Internal Affairs', 'DOJ', 'SEB', 'ASD', 'DTP', 'Gang Unit', 'Undercover', 'Comandancia'])}
+                                                onClick={() => setDelegationDivisions(['Detective Bureau', 'Internal Affairs', 'DOJ', 'SEB', 'ASD', 'DTP', 'Gang Unit', 'Undercover', 'Trafico', 'Comandancia'])}
                                                 style={{ background: 'transparent', border: 'none', color: '#38bdf8', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'underline' }}
                                             >
                                                 Marcar todas
@@ -2605,7 +2605,7 @@ function Personnel() {
                                         borderRadius: '10px',
                                         border: '1px solid rgba(255, 255, 255, 0.12)'
                                     }}>
-                                        {['ASD', 'DTP', 'SEB', 'Internal Affairs', 'DOJ', 'Detective Bureau', 'Gang Unit', 'Undercover', 'Comandancia'].map(divName => {
+                                        {['ASD', 'DTP', 'SEB', 'Internal Affairs', 'DOJ', 'Detective Bureau', 'Gang Unit', 'Undercover', 'Trafico', 'Comandancia'].map(divName => {
                                             const checked = delegationDivisions.includes(divName);
                                             return (
                                                 <label
